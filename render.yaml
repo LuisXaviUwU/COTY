@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: capibara-of-the-year
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOW_DEV_LOGIN
+        value: "false"
+      - key: STREAMER_LOGIN
+        value: yocapi_pr
+      - key: ADMIN_TWITCH_LOGINS
+        value: yocapi_pr
+      - key: TWITCH_CLIENT_ID
+        sync: false
+      - key: TWITCH_CLIENT_SECRET
+        sync: false
+      - key: APP_URL
+        sync: false
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
