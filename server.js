@@ -326,11 +326,24 @@ app.get('/api/me', async (req, res) => {
 app.get('/api/categories', async (req, res) => {
     try {
         const categories = await db.getCategories({ includeInactive: false });
-        if (appSettings.show_live_results) {
-            const votes = await db.getAllVotes();
-            return res.json({ categories: computeResults(categories, votes) });
+        const needsResults = appSettings.show_live_results || categories.some(c => c.winner_revealed);
+        if (!needsResults) {
+            return res.json({ categories });
         }
-        res.json({ categories });
+        const votes = await db.getAllVotes();
+        const withResults = computeResults(categories, votes);
+        const filtered = withResults.map(cat => {
+            if (appSettings.show_live_results || cat.winner_revealed) {
+                return cat;
+            }
+            // Ocultar conteos si esta categoría aún no revela ganador
+            return {
+                ...cat,
+                total_votes: undefined,
+                nominees: (cat.nominees || []).map(({ votes: _v, percent: _p, ...rest }) => rest)
+            };
+        });
+        res.json({ categories: filtered });
     } catch (err) {
         console.error('Error en /api/categories:', err);
         res.status(500).json({ error: 'Error cargando categorías' });
@@ -351,6 +364,9 @@ app.post('/api/vote', requireAuth, async (req, res) => {
         const category = await db.getCategoryById(category_id);
         if (!category || !category.is_active) {
             return res.status(404).json({ error: 'La categoría no existe o no está activa.' });
+        }
+        if (category.voting_closed) {
+            return res.status(403).json({ error: 'Las votaciones para esta categoría ya fueron cerradas.' });
         }
 
         const nomineeExists = (category.nominees || []).some(n => n.id === nominee_id);
@@ -459,6 +475,7 @@ app.post('/api/admin/categories', requireAdmin, async (req, res) => {
                 }))
             : [];
 
+        const existingCat = await db.getCategoryById(id);
         const saved = await db.saveCategory({
             id,
             title: body.title,
@@ -466,6 +483,8 @@ app.post('/api/admin/categories', requireAdmin, async (req, res) => {
             icon: body.icon || '🏆',
             sort_order: Number(body.sort_order ?? 0),
             is_active: body.is_active !== false,
+            voting_closed: body.voting_closed !== undefined ? Boolean(body.voting_closed) : Boolean(existingCat?.voting_closed),
+            winner_revealed: body.winner_revealed !== undefined ? Boolean(body.winner_revealed) : Boolean(existingCat?.winner_revealed),
             nominees
         });
 
@@ -473,6 +492,28 @@ app.post('/api/admin/categories', requireAdmin, async (req, res) => {
     } catch (err) {
         console.error('Error en /api/admin/categories:', err);
         res.status(500).json({ error: 'Error guardando categoría.' });
+    }
+});
+
+app.post('/api/admin/category-control', requireAdmin, async (req, res) => {
+    try {
+        const { category_id, voting_closed, winner_revealed } = req.body || {};
+        if (!category_id) {
+            return res.status(400).json({ error: 'Falta category_id.' });
+        }
+        const cat = await db.getCategoryById(category_id);
+        if (!cat) {
+            return res.status(404).json({ error: 'Categoría no encontrada.' });
+        }
+        const saved = await db.saveCategory({
+            ...cat,
+            voting_closed: voting_closed !== undefined ? Boolean(voting_closed) : Boolean(cat.voting_closed),
+            winner_revealed: winner_revealed !== undefined ? Boolean(winner_revealed) : Boolean(cat.winner_revealed)
+        });
+        res.json({ ok: true, category: saved });
+    } catch (err) {
+        console.error('Error en /api/admin/category-control:', err);
+        res.status(500).json({ error: 'Error actualizando control de categoría.' });
     }
 });
 

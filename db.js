@@ -93,6 +93,8 @@ function initDatabase() {
             icon            TEXT DEFAULT '🏆',
             sort_order      INTEGER DEFAULT 0,
             is_active       INTEGER DEFAULT 1,
+            voting_closed   INTEGER DEFAULT 0,
+            winner_revealed INTEGER DEFAULT 0,
             nominees_json   TEXT NOT NULL DEFAULT '[]',
             created_at      TEXT NOT NULL,
             updated_at      TEXT NOT NULL
@@ -115,6 +117,9 @@ function initDatabase() {
             updated_at      TEXT NOT NULL
         );
     `);
+
+    try { sqliteDb.exec('ALTER TABLE categories ADD COLUMN voting_closed INTEGER DEFAULT 0;'); } catch (_) {}
+    try { sqliteDb.exec('ALTER TABLE categories ADD COLUMN winner_revealed INTEGER DEFAULT 0;'); } catch (_) {}
 
     console.log('💾 [DB] Conectado a SQLite local en', dbPath);
 }
@@ -248,6 +253,8 @@ async function getCategories({ includeInactive = false } = {}) {
             icon: r.icon,
             sort_order: r.sort_order,
             is_active: Boolean(r.is_active),
+            voting_closed: Boolean(r.voting_closed),
+            winner_revealed: Boolean(r.winner_revealed),
             nominees: JSON.parse(r.nominees_json || '[]'),
             created_at: r.created_at,
             updated_at: r.updated_at
@@ -275,6 +282,8 @@ async function getCategoryById(id) {
         icon: r.icon,
         sort_order: r.sort_order,
         is_active: Boolean(r.is_active),
+        voting_closed: Boolean(r.voting_closed),
+        winner_revealed: Boolean(r.winner_revealed),
         nominees: JSON.parse(r.nominees_json || '[]'),
         created_at: r.created_at,
         updated_at: r.updated_at
@@ -290,6 +299,8 @@ async function saveCategory(cat) {
         icon: String(cat.icon || '🏆').trim(),
         sort_order: Number(cat.sort_order ?? 0),
         is_active: cat.is_active !== false,
+        voting_closed: Boolean(cat.voting_closed),
+        winner_revealed: Boolean(cat.winner_revealed),
         nominees: Array.isArray(cat.nominees) ? cat.nominees : [],
         created_at: cat.created_at || now,
         updated_at: now
@@ -305,7 +316,7 @@ async function saveCategory(cat) {
         payload.created_at = existing.created_at;
         sqliteDb.prepare(`
             UPDATE categories
-            SET title = ?, subtitle = ?, icon = ?, sort_order = ?, is_active = ?, nominees_json = ?, updated_at = ?
+            SET title = ?, subtitle = ?, icon = ?, sort_order = ?, is_active = ?, voting_closed = ?, winner_revealed = ?, nominees_json = ?, updated_at = ?
             WHERE id = ?
         `).run(
             payload.title,
@@ -313,14 +324,16 @@ async function saveCategory(cat) {
             payload.icon,
             payload.sort_order,
             payload.is_active ? 1 : 0,
+            payload.voting_closed ? 1 : 0,
+            payload.winner_revealed ? 1 : 0,
             JSON.stringify(payload.nominees),
             payload.updated_at,
             payload.id
         );
     } else {
         sqliteDb.prepare(`
-            INSERT INTO categories (id, title, subtitle, icon, sort_order, is_active, nominees_json, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO categories (id, title, subtitle, icon, sort_order, is_active, voting_closed, winner_revealed, nominees_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
             payload.id,
             payload.title,
@@ -328,6 +341,8 @@ async function saveCategory(cat) {
             payload.icon,
             payload.sort_order,
             payload.is_active ? 1 : 0,
+            payload.voting_closed ? 1 : 0,
+            payload.winner_revealed ? 1 : 0,
             JSON.stringify(payload.nominees),
             payload.created_at,
             payload.updated_at
