@@ -32,6 +32,7 @@
         <button type="button" class="nav-link" data-view="ballot">
           MI BOLETA <span class="nav-badge" id="ballot-count">0</span>
         </button>
+        <button type="button" class="nav-link" data-view="canvas">CANVAS</button>
       </nav>
 
       <div class="topbar-actions" id="auth-bar">
@@ -106,14 +107,74 @@
     <section id="view-ballot" class="ballot-section" style="display: none;">
       <div class="section-head">
         <h2>TU BOLETA OFICIAL</h2>
-        <p>Revisa o modifica tus elecciones antes del cierre de votaciones.</p>
+        <p>Revisa tus elecciones confirmadas o descarga tu tarjeta en Canvas.</p>
       </div>
       <div class="ballot-grid" id="ballot-grid"></div>
+    </section>
+
+    <!-- VISTA 4: GENERADOR DE CANVAS -->
+    <section id="view-canvas" class="ballot-section" style="display: none;">
+      <div class="section-head">
+        <h2>GENERADOR DE CANVAS</h2>
+        <p>Descarga tu imagen oficial de participación por categoría o el póster del ganador cuando se anuncie.</p>
+      </div>
+
+      <div class="canvas-studio">
+        <div class="canvas-controls-panel">
+          <div class="canvas-mode-tabs">
+            <button type="button" class="tga-btn tga-btn-gold canvas-mode-btn active" data-mode="nominee">PARTICIPACIÓN</button>
+            <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn" data-mode="ballot">MI BOLETA</button>
+            <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn" data-mode="winner">GANADORES</button>
+          </div>
+
+          <div id="canvas-ctrl-nominee" class="canvas-ctrl-group">
+            <label class="field-label" for="input-canvas-search">SELECCIONA PARTICIPANTE / NOMINADO</label>
+            <input type="search" id="input-canvas-search" class="input-field" placeholder="Buscar por nombre...">
+            <div id="canvas-nominee-picker" class="canvas-picker-list"></div>
+            <p class="canvas-hint">Genera un póster mostrando todas las categorías en las que participa.</p>
+          </div>
+
+          <div id="canvas-ctrl-ballot" class="canvas-ctrl-group" style="display: none;">
+            <p class="canvas-hint">Genera una imagen con tu cuenta de Twitch y tu elección en cada categoría.</p>
+          </div>
+
+          <div id="canvas-ctrl-winner" class="canvas-ctrl-group" style="display: none;">
+            <label class="field-label">SELECCIONA CATEGORÍA REVELADA</label>
+            <div id="canvas-winner-picker" class="canvas-picker-list"></div>
+            <p class="canvas-hint" id="canvas-winner-hint">Solo aparecen categorías cuyo ganador ya fue anunciado en la ceremonia.</p>
+          </div>
+
+          <div class="canvas-actions-row">
+            <button type="button" id="btn-download-canvas" class="tga-btn tga-btn-gold tga-btn-full">DESCARGAR PNG</button>
+          </div>
+        </div>
+
+        <div class="canvas-preview-panel">
+          <canvas id="coty-canvas-preview" class="canvas-preview-el"></canvas>
+        </div>
+      </div>
     </section>
   </main>
 
   <!-- Toast Notifications -->
   <div id="toast-container" class="toast-container"></div>
+
+  <!-- Modal Confirmación de Voto Definitivo -->
+  <div id="vote-confirm-modal" class="modal-backdrop" style="display: none;">
+    <div class="modal-card confirm-modal-card">
+      <button type="button" class="modal-close" id="btn-close-confirm" aria-label="Cerrar">✕</button>
+      <div class="confirm-kicker" id="confirm-category-name">CATEGORÍA</div>
+      <h2>¿CONFIRMAR TU VOTO?</h2>
+      <div class="confirm-nominee-box" id="confirm-nominee-box"></div>
+      <div class="confirm-warning">
+        ⚠️ <strong>Esta elección es definitiva.</strong> Una vez confirmado tu voto, no podrás cambiarlo en esta categoría.
+      </div>
+      <div class="confirm-actions">
+        <button type="button" class="tga-btn tga-btn-outline" id="btn-cancel-vote">CANCELAR</button>
+        <button type="button" class="tga-btn tga-btn-gold" id="btn-confirm-vote">CONFIRMAR VOTO</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal Twitch Auth -->
   <div id="auth-modal" class="modal-backdrop" style="display: none;">
@@ -153,6 +214,7 @@
     </div>
   </footer>
 
+  <script src="/js/canvas-cards.js"></script>
   <script src="/js/app.js"></script>
 </body>
 
