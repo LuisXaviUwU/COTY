@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Capibara Of The Year</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .stat-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 18px; }
+    .stat-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+    .stat-val { font-size: 1.7rem; font-weight: 800; color: var(--gold-bright); }
+    .panel { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 20px; padding: 24px; margin-bottom: 24px; }
+    .panel h2 { font-family: var(--font-display); font-size: 1.2rem; color: var(--gold-bright); margin-bottom: 16px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .field-label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+    .toggle-row { display: flex; flex-wrap: wrap; gap: 18px; margin: 14px 0; }
+    .toggle-item { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; }
+    .nominee-row { display: grid; grid-template-columns: 1.2fr 1.5fr 1.5fr 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
+    .cat-list-item { border: 1px solid var(--border-subtle); border-radius: 14px; padding: 16px; margin-bottom: 12px; background: rgba(10,10,16,0.7); }
+    .cat-list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+    @media (max-width: 768px) {
+      .nominee-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-bg">
+    <div class="spotlight spotlight-gold"></div>
+  </div>
+
+  <header class="topbar">
+    <a href="/" class="brand">
+      <div class="brand-emblem">⚙️</div>
+      <div class="brand-info">
+        <span class="brand-title">COTY Admin</span>
+        <span class="brand-sub">Panel de Categorías y Resultados</span>
+      </div>
+    </a>
+    <div class="topbar-actions">
+      <a href="/" class="btn-secondary">← Volver a Votaciones</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth Gate -->
+    <section id="admin-auth-gate" class="panel" style="max-width: 440px; margin: 40px auto; display: none;">
+      <h2>Acceso de Administrador</h2>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 14px;">
+        Ingresa tu <code>ADMIN_KEY</code> (o inicia sesión en la página principal con una cuenta Twitch autorizada en <code>ADMIN_TWITCH_LOGINS</code>).
+      </p>
+      <form id="form-admin-key" style="display: flex; gap: 10px;">
+        <input type="password" id="input-admin-key" class="input-field" placeholder="ADMIN_KEY" required>
+        <button type="submit" class="btn-gold">Entrar</button>
+      </form>
+    </section>
+
+    <!-- Admin Content -->
+    <section id="admin-content" style="display: none;">
+      <div class="admin-grid">
+        <div class="stat-card"><div class="stat-label">Votantes Únicos</div><div class="stat-val" id="stat-voters">0</div></div>
+        <div class="stat-card"><div class="stat-label">Votos Emitidos</div><div class="stat-val" id="stat-votes">0</div></div>
+        <div class="stat-card"><div class="stat-label">Categorías</div><div class="stat-val" id="stat-cats">0</div></div>
+        <div class="stat-card"><div class="stat-label">Base de Datos</div><div class="stat-val" id="stat-db" style="font-size: 1.1rem;">-</div></div>
+      </div>
+
+      <!-- Configuración del Evento -->
+      <div class="panel">
+        <h2>Configuración del Evento</h2>
+        <form id="form-settings">
+          <div class="form-grid">
+            <div>
+              <label class="field-label">Título del Evento</label>
+              <input type="text" id="set-title" class="input-field">
+            </div>
+            <div>
+              <label class="field-label">Año</label>
+              <input type="text" id="set-year" class="input-field">
+            </div>
+            <div>
+              <label class="field-label">Subtítulo</label>
+              <input type="text" id="set-subtitle" class="input-field">
+            </div>
+          </div>
+          <div class="toggle-row">
+            <label class="toggle-item">
+              <input type="checkbox" id="set-voting-open"> Votaciones abiertas
+            </label>
+            <label class="toggle-item">
+              <input type="checkbox" id="set-show-results"> Mostrar resultados públicos en vivo
+            </label>
+          </div>
+          <button type="submit" class="btn-gold">Guardar Configuración</button>
+        </form>
+      </div>
+
+      <!-- Editor de Categoría -->
+      <div class="panel">
+        <h2 id="editor-heading">Crear / Editar Categoría</h2>
+        <form id="form-category">
+          <input type="hidden" id="cat-id">
+          <div class="form-grid">
+            <div>
+              <label class="field-label">Título de la Categoría</label>
+              <input type="text" id="cat-title" class="input-field" placeholder="Ej: Mejor Clip del Año" required>
+            </div>
+            <div>
+              <label class="field-label">Ícono (Emoji)</label>
+              <input type="text" id="cat-icon" class="input-field" value="🏆">
+            </div>
+            <div>
+              <label class="field-label">Orden</label>
+              <input type="number" id="cat-order" class="input-field" value="1">
+            </div>
+          </div>
+          <div style="margin-bottom: 14px;">
+            <label class="field-label">Descripción</label>
+            <input type="text" id="cat-subtitle" class="input-field" placeholder="Descripción breve de la categoría">
+          </div>
+          <label class="toggle-item" style="margin-bottom: 16px;">
+            <input type="checkbox" id="cat-active" checked> Categoría activa y visible
+          </label>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <span class="field-label" style="margin: 0;">Nominados</span>
+            <button type="button" id="btn-add-nominee" class="btn-secondary">+ Agregar Nominado</button>
+          </div>
+          <div id="nominees-editor"></div>
+
+          <div style="display: flex; gap: 10px; margin-top: 16px;">
+            <button type="submit" class="btn-gold">Guardar Categoría</button>
+            <button type="button" id="btn-reset-editor" class="btn-secondary">Nueva / Limpiar</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Listado y Resultados en Vivo -->
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+          <h2 style="margin:0;">Categorías y Conteo de Votos (En Vivo)</h2>
+          <button type="button" id="btn-seed-reset" class="btn-secondary">↻ Cargar desde seed-categories.js</button>
+        </div>
+        <div id="admin-categories-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-container" class="toast-container"></div>
+  <script src="/js/admin.js"></script>
+</body>
+</html>
