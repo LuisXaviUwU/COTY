@@ -28,6 +28,7 @@
 
       <nav class="main-nav" aria-label="Navegación principal">
         <button type="button" class="nav-link active" data-view="voting">NOMINADOS</button>
+        <button type="button" class="nav-link" data-view="winners">GANADORES</button>
         <button type="button" class="nav-link" data-view="ballot">
           MI BOLETA <span class="nav-badge" id="ballot-count">0</span>
         </button>
@@ -92,7 +93,16 @@
       </div>
     </section>
 
-    <!-- VISTA 2: MI BOLETA -->
+    <!-- VISTA 2: GANADORES -->
+    <section id="view-winners" class="ballot-section" style="display: none;">
+      <div class="section-head">
+        <h2>GANADORES OFICIALES</h2>
+        <p>Resultados revelados en tiempo real durante la ceremonia.</p>
+      </div>
+      <div class="ballot-grid" id="winners-grid"></div>
+    </section>
+
+    <!-- VISTA 3: MI BOLETA -->
     <section id="view-ballot" class="ballot-section" style="display: none;">
       <div class="section-head">
         <h2>TU BOLETA OFICIAL</h2>

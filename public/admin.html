@@ -3,70 +3,294 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin — Capibara Of The Year</title>
+  <title>Panel de Ceremonia — Capibara Of The Year</title>
+  <link rel="icon" href="/img/coty-logo.jpg" type="image/jpeg">
   <link rel="stylesheet" href="/css/style.css">
   <style>
-    .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
-    .stat-card { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 18px; }
-    .stat-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
-    .stat-val { font-size: 1.7rem; font-weight: 800; color: var(--gold-bright); }
-    .panel { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 20px; padding: 24px; margin-bottom: 24px; }
-    .panel h2 { font-family: var(--font-display); font-size: 1.2rem; color: var(--gold-bright); margin-bottom: 16px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .field-label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
-    .toggle-row { display: flex; flex-wrap: wrap; gap: 18px; margin: 14px 0; }
-    .toggle-item { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; cursor: pointer; }
-    .nominee-row { display: grid; grid-template-columns: 1.2fr 1.5fr 1.5fr 1fr auto; gap: 8px; margin-bottom: 8px; align-items: center; }
-    .cat-list-item { border: 1px solid var(--border-subtle); border-radius: 14px; padding: 16px; margin-bottom: 12px; background: rgba(10,10,16,0.7); }
-    .cat-list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
-    @media (max-width: 768px) {
+    .admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line-subtle);
+      padding: 18px;
+    }
+    .stat-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .stat-val {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--gold-bright);
+      line-height: 1;
+    }
+    .panel {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line-subtle);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line-subtle);
+    }
+    .panel h2 {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gold-bright);
+    }
+    .ceremony-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .control-box {
+      background: var(--bg-card);
+      border: 1px solid var(--line-subtle);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .control-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .dot-closed { width: 8px; height: 8px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+    .dot-gold { width: 8px; height: 8px; border-radius: 50%; background: var(--gold-bright); box-shadow: 0 0 8px var(--gold-bright); }
+
+    .tga-btn-danger {
+      background: var(--rose);
+      color: #fff;
+    }
+    .tga-btn-danger:hover { filter: brightness(1.1); }
+    .tga-btn-emerald {
+      background: var(--emerald);
+      color: #032212;
+    }
+    .tga-btn-emerald:hover { filter: brightness(1.08); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .field-label {
+      display: block;
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .nominee-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1.2fr 1.2fr 1fr auto;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .cat-result-card {
+      background: var(--bg-card);
+      border: 1px solid var(--line-subtle);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .cat-result-card.is-revealed {
+      border-color: var(--gold-bright);
+    }
+    .cat-result-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .cat-result-title {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .cat-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tga-btn-sm {
+      padding: 7px 12px;
+      font-size: 0.8rem;
+    }
+    .nom-rank-row {
+      display: grid;
+      grid-template-columns: 28px minmax(140px, 1.2fr) minmax(120px, 2fr) 95px;
+      gap: 12px;
+      align-items: center;
+      padding: 7px 0;
+      font-size: 0.86rem;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .nom-rank-row:last-child { border-bottom: none; }
+    .nom-rank-pos {
+      font-family: var(--font-display);
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+    .nom-rank-row.is-leader .nom-rank-pos,
+    .nom-rank-row.is-leader .nom-rank-name {
+      color: var(--gold-bright);
+      font-weight: 700;
+    }
+    .rank-bar-track {
+      height: 6px;
+      background: rgba(255,255,255,0.08);
+    }
+    .rank-bar-fill {
+      height: 100%;
+      background: var(--gold-bright);
+    }
+    .toggle-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    @media (max-width: 820px) {
       .nominee-row { grid-template-columns: 1fr; }
+      .nom-rank-row { grid-template-columns: 24px 1fr auto; }
+      .rank-bar-track { display: none; }
     }
   </style>
 </head>
 <body>
-  <div class="stage-bg">
-    <div class="spotlight spotlight-gold"></div>
-  </div>
+  <div class="tga-backdrop" aria-hidden="true"></div>
 
   <header class="topbar">
-    <a href="/" class="brand">
-      <div class="brand-emblem">⚙️</div>
-      <div class="brand-info">
-        <span class="brand-title">COTY Admin</span>
-        <span class="brand-sub">Panel de Categorías y Resultados</span>
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <div class="brand-mark">
+          <img src="/img/coty-logo.jpg" alt="COTY Logo">
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">COTY CEREMONIA</span>
+          <span class="brand-sub">PANEL EN TIEMPO REAL</span>
+        </div>
+      </a>
+      <div class="topbar-actions">
+        <a href="/" class="tga-btn tga-btn-outline tga-btn-sm">← VER VOTACIONES</a>
       </div>
-    </a>
-    <div class="topbar-actions">
-      <a href="/" class="btn-secondary">← Volver a Votaciones</a>
     </div>
   </header>
 
-  <main class="container">
+  <main class="page-shell">
     <!-- Auth Gate -->
     <section id="admin-auth-gate" class="panel" style="max-width: 440px; margin: 40px auto; display: none;">
-      <h2>Acceso de Administrador</h2>
-      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 14px;">
-        Ingresa tu <code>ADMIN_KEY</code> (o inicia sesión en la página principal con una cuenta Twitch autorizada en <code>ADMIN_TWITCH_LOGINS</code>).
+      <div class="panel-head"><h2>ACCESO ADMIN</h2></div>
+      <p style="color: var(--text-secondary); font-size: 0.88rem; margin-bottom: 16px;">
+        Ingresa tu <code>ADMIN_KEY</code> o inicia sesión en la página principal con una cuenta de Twitch autorizada.
       </p>
       <form id="form-admin-key" style="display: flex; gap: 10px;">
         <input type="password" id="input-admin-key" class="input-field" placeholder="ADMIN_KEY" required>
-        <button type="submit" class="btn-gold">Entrar</button>
+        <button type="submit" class="tga-btn tga-btn-gold">ENTRAR</button>
       </form>
     </section>
 
     <!-- Admin Content -->
     <section id="admin-content" style="display: none;">
-      <div class="admin-grid">
+      <!-- Stats -->
+      <div class="admin-stats">
         <div class="stat-card"><div class="stat-label">Votantes Únicos</div><div class="stat-val" id="stat-voters">0</div></div>
-        <div class="stat-card"><div class="stat-label">Votos Emitidos</div><div class="stat-val" id="stat-votes">0</div></div>
+        <div class="stat-card"><div class="stat-label">Votos Totales</div><div class="stat-val" id="stat-votes">0</div></div>
         <div class="stat-card"><div class="stat-label">Categorías</div><div class="stat-val" id="stat-cats">0</div></div>
-        <div class="stat-card"><div class="stat-label">Base de Datos</div><div class="stat-val" id="stat-db" style="font-size: 1.1rem;">-</div></div>
+        <div class="stat-card"><div class="stat-label">Sistema</div><div class="stat-val" id="stat-db" style="font-size: 1.15rem; padding-top: 6px;">-</div></div>
+      </div>
+
+      <!-- Control en Tiempo Real de la Ceremonia -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>CONTROL DE CEREMONIA EN VIVO</h2>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <label class="toggle-item">
+              <input type="checkbox" id="chk-auto-refresh" checked> Auto-actualizar cada 5s
+            </label>
+            <button type="button" id="btn-refresh-now" class="tga-btn tga-btn-outline tga-btn-sm">↻ ACTUALIZAR</button>
+          </div>
+        </div>
+
+        <div class="ceremony-bar">
+          <div class="control-box">
+            <div>
+              <div class="control-status" id="global-voting-status">
+                <span class="dot-live"></span> VOTACIONES ABIERTAS
+              </div>
+              <p style="color: var(--text-secondary); font-size: 0.84rem; margin-top: 6px;">
+                Corta las votaciones globales al instante para que nadie pueda cambiar o enviar votos nuevos.
+              </p>
+            </div>
+            <button type="button" id="btn-toggle-global-voting" class="tga-btn tga-btn-danger tga-btn-full">
+              CERRAR TODAS LAS VOTACIONES
+            </button>
+          </div>
+
+          <div class="control-box">
+            <div>
+              <div class="control-status" id="global-results-status">
+                <span class="dot-closed"></span> GANADORES OCULTOS AL PÚBLICO
+              </div>
+              <p style="color: var(--text-secondary); font-size: 0.84rem; margin-top: 6px;">
+                Muestra todos los ganadores y porcentajes al público de golpe (o hazlo categoría por categoría abajo).
+              </p>
+            </div>
+            <button type="button" id="btn-toggle-global-results" class="tga-btn tga-btn-gold tga-btn-full">
+              REVELAR TODOS LOS GANADORES
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resultados en Vivo y Control por Categoría -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>GANADORES Y CONTEO POR CATEGORÍA</h2>
+          <button type="button" id="btn-seed-reset" class="tga-btn tga-btn-outline tga-btn-sm">↻ CARGAR DESDE SEED</button>
+        </div>
+        <div id="admin-categories-list"></div>
       </div>
 
       <!-- Configuración del Evento -->
       <div class="panel">
-        <h2>Configuración del Evento</h2>
+        <div class="panel-head"><h2>CONFIGURACIÓN DEL EVENTO</h2></div>
         <form id="form-settings">
           <div class="form-grid">
             <div>
@@ -82,21 +306,13 @@
               <input type="text" id="set-subtitle" class="input-field">
             </div>
           </div>
-          <div class="toggle-row">
-            <label class="toggle-item">
-              <input type="checkbox" id="set-voting-open"> Votaciones abiertas
-            </label>
-            <label class="toggle-item">
-              <input type="checkbox" id="set-show-results"> Mostrar resultados públicos en vivo
-            </label>
-          </div>
-          <button type="submit" class="btn-gold">Guardar Configuración</button>
+          <button type="submit" class="tga-btn tga-btn-gold">GUARDAR TEXTOS</button>
         </form>
       </div>
 
       <!-- Editor de Categoría -->
       <div class="panel">
-        <h2 id="editor-heading">Crear / Editar Categoría</h2>
+        <div class="panel-head"><h2 id="editor-heading">CREAR / EDITAR CATEGORÍA</h2></div>
         <form id="form-category">
           <input type="hidden" id="cat-id">
           <div class="form-grid">
@@ -123,24 +339,15 @@
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
             <span class="field-label" style="margin: 0;">Nominados</span>
-            <button type="button" id="btn-add-nominee" class="btn-secondary">+ Agregar Nominado</button>
+            <button type="button" id="btn-add-nominee" class="tga-btn tga-btn-outline tga-btn-sm">+ AGREGAR NOMINADO</button>
           </div>
           <div id="nominees-editor"></div>
 
-          <div style="display: flex; gap: 10px; margin-top: 16px;">
-            <button type="submit" class="btn-gold">Guardar Categoría</button>
-            <button type="button" id="btn-reset-editor" class="btn-secondary">Nueva / Limpiar</button>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
+            <button type="submit" class="tga-btn tga-btn-gold">GUARDAR CATEGORÍA</button>
+            <button type="button" id="btn-reset-editor" class="tga-btn tga-btn-outline">LIMPIAR / NUEVA</button>
           </div>
         </form>
-      </div>
-
-      <!-- Listado y Resultados en Vivo -->
-      <div class="panel">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-          <h2 style="margin:0;">Categorías y Conteo de Votos (En Vivo)</h2>
-          <button type="button" id="btn-seed-reset" class="btn-secondary">↻ Cargar desde seed-categories.js</button>
-        </div>
-        <div id="admin-categories-list"></div>
       </div>
     </section>
   </main>
