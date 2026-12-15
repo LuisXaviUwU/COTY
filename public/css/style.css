@@ -490,6 +490,26 @@ html, body {
   border-color: var(--gold-bright);
   box-shadow: 0 0 0 1px var(--gold-bright);
 }
+.nominee-card.is-winner {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 28px -6px rgba(232, 199, 130, 0.45), 0 0 0 1px var(--gold-bright);
+  background: linear-gradient(180deg, rgba(201, 164, 92, 0.14) 0%, var(--bg-card) 55%);
+}
+.winner-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  background: var(--gold-bright);
+  color: #050507;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 4px 10px;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
 
 .nominee-media {
   position: relative;
