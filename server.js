@@ -9,6 +9,8 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const path = require('path');
 const crypto = require('crypto');
+const https = require('https');
+const http = require('http');
 const db = require('./db');
 const seedCategories = require('./seed-categories');
 
@@ -533,6 +535,21 @@ async function start() {
     app.listen(PORT, () => {
         console.log(`🏆 Capibara Of The Year (COTY) activo en http://localhost:${PORT}`);
         console.log(`   Modo DB: ${db.getMode().toUpperCase()} | Twitch OAuth: ${TWITCH_OAUTH_CONFIGURED ? 'ACTIVO' : 'NO CONFIGURADO (Dev Login: ' + ALLOW_DEV_LOGIN + ')'}`);
+
+        // Anti-Sleep Keep-Alive para Render (ping cada 8 min para evitar que Render lo apague)
+        const rawTargetUrl = process.env.RENDER_EXTERNAL_URL || process.env.APP_URL || '';
+        if (rawTargetUrl && rawTargetUrl.startsWith('http') && !rawTargetUrl.includes('localhost')) {
+            const pingUrl = `${rawTargetUrl.replace(/\/$/, '')}/ping`;
+            console.log(`[Keep-Alive] ⏰ Anti-sleep activo para Render: ping cada 8 min a ${pingUrl}`);
+            setInterval(() => {
+                try {
+                    const client = pingUrl.startsWith('https') ? https : http;
+                    const req = client.get(pingUrl, { timeout: 10000 }, () => {});
+                    req.on('error', () => {});
+                    req.on('timeout', () => { req.destroy(); });
+                } catch (_) {}
+            }, 8 * 60 * 1000);
+        }
     });
 }
 
