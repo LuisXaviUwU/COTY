@@ -246,6 +246,7 @@ function renderCategoriesList(categories) {
               data-id="${escapeHtml(cat.id)}" data-revealed="${cat.winner_revealed ? '1' : '0'}">
               ${cat.winner_revealed ? 'Ocultar Ganador' : '👑 Revelar Ganador'}
             </button>
+            <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-cat-png" data-id="${escapeHtml(cat.id)}">📥 PNG Ganador</button>
             <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-edit-cat" data-id="${escapeHtml(cat.id)}">Editar</button>
             <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-del-cat" data-id="${escapeHtml(cat.id)}" style="color:var(--rose);">✕</button>
           </div>
@@ -272,6 +273,33 @@ function renderCategoriesList(categories) {
         : { winner_revealed: false };
       await updateCategoryControl(btn.dataset.id, payload);
       showToast(nextReveal ? '👑 Ganador revelado al público' : 'Ganador oculto');
+    });
+  });
+
+  container.querySelectorAll('.btn-cat-png').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const cat = categories.find(c => c.id === btn.dataset.id);
+      if (!cat) return;
+      const sorted = (cat.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+      const winner = sorted[0];
+      if (!winner) {
+        showToast('Esta categoría no tiene nominados aún', true);
+        return;
+      }
+      const canvas = document.getElementById('admin-hidden-canvas');
+      await window.COTYCanvas.renderWinnerCanvas(canvas, {
+        categoryTitle: cat.title,
+        winnerName: winner.name,
+        winnerAuthor: winner.author || '',
+        winnerImage: winner.image_url || '/img/coty-logo.jpg',
+        votes: winner.votes || 0,
+        percent: winner.percent || 0,
+        showStats: true,
+        eventTitle: overviewData.settings?.event_title || 'Capibara Of The Year',
+        eventYear: overviewData.settings?.event_year || '2026'
+      });
+      window.COTYCanvas.downloadCanvas(canvas, `ganador-${cat.id}.png`);
+      showToast('PNG de ganador descargado');
     });
   });
 

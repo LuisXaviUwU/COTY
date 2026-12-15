@@ -9,7 +9,12 @@ const state = {
   categories: [],
   activeIndex: 0,
   currentView: 'voting',
-  lastSyncHash: ''
+  lastSyncHash: '',
+  pendingVote: null,
+  canvasMode: 'nominee',
+  selectedCanvasNominee: '',
+  selectedCanvasWinnerCat: '',
+  canvasSearch: ''
 };
 
 // ─── Init ────────────────────────────────────────────────────────────────────
@@ -66,9 +71,28 @@ function bindEvents() {
       document.getElementById('view-voting').style.display = state.currentView === 'voting' ? '' : 'none';
       document.getElementById('view-winners').style.display = state.currentView === 'winners' ? 'block' : 'none';
       document.getElementById('view-ballot').style.display = state.currentView === 'ballot' ? 'block' : 'none';
+      document.getElementById('view-canvas').style.display = state.currentView === 'canvas' ? 'block' : 'none';
       if (state.currentView === 'winners') renderWinners();
       if (state.currentView === 'ballot') renderBallot();
+      if (state.currentView === 'canvas') renderCanvasStudio();
     });
+  });
+
+  document.querySelectorAll('.canvas-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.canvasMode = btn.dataset.mode;
+      renderCanvasStudio();
+    });
+  });
+
+  document.getElementById('input-canvas-search').addEventListener('input', (e) => {
+    state.canvasSearch = e.target.value.trim().toLowerCase();
+    renderCanvasStudio();
+  });
+  document.getElementById('btn-download-canvas').addEventListener('click', () => {
+    const canvas = document.getElementById('coty-canvas-preview');
+    const name = `coty-2026-${state.canvasMode}.png`;
+    window.COTYCanvas.downloadCanvas(canvas, name);
   });
 
   document.getElementById('btn-prev-cat').addEventListener('click', () => {
@@ -90,6 +114,23 @@ function bindEvents() {
   document.getElementById('btn-close-modal').addEventListener('click', closeAuthModal);
   document.getElementById('auth-modal').addEventListener('click', (e) => {
     if (e.target.id === 'auth-modal') closeAuthModal();
+  });
+
+  document.getElementById('btn-close-confirm').addEventListener('click', closeConfirmModal);
+  document.getElementById('btn-cancel-vote').addEventListener('click', closeConfirmModal);
+  document.getElementById('vote-confirm-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'vote-confirm-modal') closeConfirmModal();
+  });
+  document.getElementById('btn-confirm-vote').addEventListener('click', async () => {
+    if (!state.pendingVote) return;
+    const { categoryId, nomineeId } = state.pendingVote;
+    const confirmBtn = document.getElementById('btn-confirm-vote');
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'ENVIANDO...';
+    await castVote(categoryId, nomineeId);
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = 'CONFIRMAR VOTO';
+    closeConfirmModal();
   });
 
   document.getElementById('form-dev-login').addEventListener('submit', async (e) => {
@@ -138,6 +179,36 @@ async function loadCategories() {
   const res = await fetch('/api/categories');
   const data = await res.json();
   state.categories = data.categories || [];
+}
+
+function requestVoteConfirmation(categoryId, nomineeId) {
+  if (!state.user) {
+    openAuthModal();
+    return;
+  }
+  if (state.votes[categoryId]) {
+    showToast('Ya emitiste tu voto definitivo en esta categoría.', true);
+    return;
+  }
+  const cat = state.categories.find(c => c.id === categoryId);
+  const nom = (cat?.nominees || []).find(n => n.id === nomineeId);
+  if (!cat || !nom) return;
+
+  state.pendingVote = { categoryId, nomineeId };
+  document.getElementById('confirm-category-name').textContent = cat.title;
+  document.getElementById('confirm-nominee-box').innerHTML = `
+    ${nom.image_url ? `<img src="${escapeHtml(nom.image_url)}" alt="${escapeHtml(nom.name)}" class="confirm-nominee-img">` : ''}
+    <div>
+      <div class="confirm-nominee-title">${escapeHtml(nom.name)}</div>
+      ${nom.author ? `<div class="confirm-nominee-author">Autor: ${escapeHtml(nom.author)}</div>` : ''}
+    </div>
+  `;
+  document.getElementById('vote-confirm-modal').style.display = 'grid';
+}
+
+function closeConfirmModal() {
+  state.pendingVote = null;
+  document.getElementById('vote-confirm-modal').style.display = 'none';
 }
 
 async function castVote(categoryId, nomineeId) {
@@ -190,6 +261,7 @@ function renderAll() {
   renderVotingStage();
   if (state.currentView === 'winners') renderWinners();
   if (state.currentView === 'ballot') renderBallot();
+  if (state.currentView === 'canvas') renderCanvasStudio();
 }
 
 function renderConfig() {
@@ -300,6 +372,7 @@ function renderVotingStage() {
   // Categoría Activa
   const cat = state.categories[state.activeIndex];
   const selectedNomineeId = state.votes[cat.id];
+  const hasVotedCategory = Boolean(selectedNomineeId);
   const votingOpen = state.config?.voting_open !== false && !cat.voting_closed;
   const showResults = Boolean(state.config?.show_live_results || cat.winner_revealed);
   const topVotes = showResults ? getCategoryWinnerVotes(cat) : 0;
@@ -350,8 +423,12 @@ function renderVotingStage() {
     const btnLabel = !votingOpen
       ? 'Cerrado'
       : isSelected
-        ? '✓ Votado'
-        : 'Votar';
+        ? '✓ Voto Confirmado'
+        : hasVotedCategory
+          ? 'Ya votaste'
+          : 'Votar';
+
+    const btnDisabled = !votingOpen || hasVotedCategory;
 
     const subtitleHtml = nom.subtitle && nom.subtitle.trim()
       ? `<p class="nominee-sub">${escapeHtml(nom.subtitle)}</p>`
@@ -374,7 +451,7 @@ function renderVotingStage() {
               class="btn-vote-card ${isSelected ? 'is-voted' : ''} btn-vote"
               data-cat="${escapeHtml(cat.id)}"
               data-nom="${escapeHtml(nom.id)}"
-              ${!votingOpen ? 'disabled' : ''}>
+              ${btnDisabled ? 'disabled' : ''}>
               ${btnLabel}
             </button>
             ${clipHtml}
@@ -421,7 +498,7 @@ function renderVotingStage() {
   }
 
   stageEl.querySelectorAll('.btn-vote').forEach(btn => {
-    btn.addEventListener('click', () => castVote(btn.dataset.cat, btn.dataset.nom));
+    btn.addEventListener('click', () => requestVoteConfirmation(btn.dataset.cat, btn.dataset.nom));
   });
 
   const videos = stageEl.querySelectorAll('video');
@@ -505,7 +582,7 @@ function renderBallot() {
         }
         <div>
           <button type="button" class="btn-ghost-sm btn-go-cat" data-idx="${idx}">
-            ${nom ? 'Cambiar voto' : 'Ir a votar'}
+            ${nom ? 'Voto confirmado ✓' : 'Ir a votar'}
           </button>
         </div>
       </div>
@@ -519,6 +596,167 @@ function renderBallot() {
       renderVotingStage();
     });
   });
+}
+
+// ─── Generador de Canvas ─────────────────────────────────────────────────────
+
+function getParticipantsIndex() {
+  const map = new Map();
+  state.categories.forEach((cat, idx) => {
+    (cat.nominees || []).forEach(nom => {
+      const personName = (nom.author || nom.name || '').trim();
+      if (!personName) return;
+      const key = personName.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, {
+          name: personName,
+          image_url: nom.image_url || '',
+          categories: []
+        });
+      }
+      const entry = map.get(key);
+      if (!entry.image_url && nom.image_url) entry.image_url = nom.image_url;
+      if (!entry.categories.some(c => c.id === cat.id)) {
+        entry.categories.push({ id: cat.id, title: cat.title, num: idx + 1 });
+      }
+    });
+  });
+  return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function renderCanvasStudio() {
+  document.querySelectorAll('.canvas-mode-btn').forEach(btn => {
+    const active = btn.dataset.mode === state.canvasMode;
+    btn.classList.toggle('tga-btn-gold', active);
+    btn.classList.toggle('tga-btn-outline', !active);
+  });
+
+  document.getElementById('canvas-ctrl-nominee').style.display = state.canvasMode === 'nominee' ? 'flex' : 'none';
+  document.getElementById('canvas-ctrl-ballot').style.display = state.canvasMode === 'ballot' ? 'flex' : 'none';
+  document.getElementById('canvas-ctrl-winner').style.display = state.canvasMode === 'winner' ? 'flex' : 'none';
+
+  // Poblar selector táctil de nominados
+  const nomPicker = document.getElementById('canvas-nominee-picker');
+  const allParticipants = getParticipantsIndex();
+  const filtered = state.canvasSearch
+    ? allParticipants.filter(p => p.name.toLowerCase().includes(state.canvasSearch))
+    : allParticipants;
+
+  if (!state.selectedCanvasNominee || !allParticipants.some(p => p.name === state.selectedCanvasNominee)) {
+    state.selectedCanvasNominee = allParticipants[0]?.name || '';
+  }
+
+  nomPicker.innerHTML = filtered.length
+    ? filtered.map(p => {
+        const active = p.name === state.selectedCanvasNominee;
+        return `
+          <button type="button" class="canvas-pick-item ${active ? 'active' : ''}" data-name="${escapeHtml(p.name)}">
+            ${p.image_url ? `<img src="${escapeHtml(p.image_url)}" alt="${escapeHtml(p.name)}" class="canvas-pick-avatar">` : ''}
+            <span class="canvas-pick-name">${escapeHtml(p.name)}</span>
+            <span class="canvas-pick-count">${p.categories.length} cat.</span>
+          </button>
+        `;
+      }).join('')
+    : '<p class="canvas-hint">Sin resultados para esa búsqueda.</p>';
+
+  nomPicker.querySelectorAll('.canvas-pick-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.selectedCanvasNominee = btn.dataset.name;
+      nomPicker.querySelectorAll('.canvas-pick-item').forEach(b => b.classList.toggle('active', b === btn));
+      drawCurrentCanvas();
+    });
+  });
+
+  // Poblar selector táctil de ganadores revelados
+  const winPicker = document.getElementById('canvas-winner-picker');
+  const showAll = Boolean(state.config?.show_live_results);
+  const revealedCats = state.categories.filter(cat => {
+    if (!showAll && !cat.winner_revealed) return false;
+    return (cat.nominees || []).some(n => (n.votes || 0) > 0);
+  });
+
+  if (!state.selectedCanvasWinnerCat || !revealedCats.some(c => c.id === state.selectedCanvasWinnerCat)) {
+    state.selectedCanvasWinnerCat = revealedCats[0]?.id || '';
+  }
+
+  winPicker.innerHTML = revealedCats.length
+    ? revealedCats.map(c => {
+        const active = c.id === state.selectedCanvasWinnerCat;
+        return `
+          <button type="button" class="canvas-pick-item ${active ? 'active' : ''}" data-cat-id="${escapeHtml(c.id)}">
+            <span class="canvas-pick-name">👑 ${escapeHtml(c.title)}</span>
+          </button>
+        `;
+      }).join('')
+    : '<p class="canvas-hint">Aún no hay ganadores revelados.</p>';
+
+  winPicker.querySelectorAll('.canvas-pick-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.selectedCanvasWinnerCat = btn.dataset.catId;
+      winPicker.querySelectorAll('.canvas-pick-item').forEach(b => b.classList.toggle('active', b === btn));
+      drawCurrentCanvas();
+    });
+  });
+
+  drawCurrentCanvas();
+}
+
+async function drawCurrentCanvas() {
+  const canvas = document.getElementById('coty-canvas-preview');
+  const eventTitle = state.config?.event_title || 'Capibara Of The Year';
+  const eventYear = state.config?.event_year || '2026';
+
+  if (state.canvasMode === 'nominee') {
+    const person = getParticipantsIndex().find(p => p.name === state.selectedCanvasNominee);
+    if (!person) return;
+    await window.COTYCanvas.renderNomineeParticipationCanvas(canvas, {
+      nomineeName: person.name,
+      avatarUrl: person.image_url,
+      categoriesList: person.categories,
+      eventTitle,
+      eventYear
+    });
+    return;
+  }
+
+  if (state.canvasMode === 'ballot') {
+    await window.COTYCanvas.renderBallotCanvas(canvas, {
+      user: state.user,
+      categories: state.categories,
+      votes: state.votes,
+      eventTitle,
+      eventYear
+    });
+    return;
+  }
+
+  if (state.canvasMode === 'winner') {
+    const cat = state.categories.find(c => c.id === state.selectedCanvasWinnerCat);
+    if (!cat) {
+      await window.COTYCanvas.renderWinnerCanvas(canvas, {
+        categoryTitle: 'POR REVELAR',
+        winnerName: 'ESPERANDO ANUNCIO',
+        winnerImage: '/img/coty-logo.jpg',
+        showStats: false,
+        eventTitle,
+        eventYear
+      });
+      return;
+    }
+    const sorted = (cat.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+    const winner = sorted[0];
+    await window.COTYCanvas.renderWinnerCanvas(canvas, {
+      categoryTitle: cat.title,
+      winnerName: winner?.name || 'Ganador',
+      winnerAuthor: winner?.author || '',
+      winnerImage: winner?.image_url || '/img/coty-logo.jpg',
+      votes: winner?.votes,
+      percent: winner?.percent,
+      showStats: true,
+      eventTitle,
+      eventYear
+    });
+  }
 }
 
 // ─── Modal & Toast ───────────────────────────────────────────────────────────
