@@ -1,0 +1,463 @@
+/**
+ * Capibara Of The Year (COTY) — Frontend Voting App (The Game Awards Style)
+ */
+
+const state = {
+  config: null,
+  user: null,
+  votes: {}, // { [category_id]: nominee_id }
+  categories: [],
+  activeIndex: 0,
+  currentView: 'voting'
+};
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', async () => {
+  bindEvents();
+  checkUrlErrors();
+  await Promise.all([loadConfig(), loadMe(), loadCategories()]);
+  renderAll();
+});
+
+function checkUrlErrors() {
+  const params = new URLSearchParams(window.location.search);
+  const authError = params.get('auth_error');
+  if (authError) {
+    showToast(authError, true);
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+}
+
+function bindEvents() {
+  document.querySelectorAll('.nav-link').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.currentView = btn.dataset.view;
+      document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b === btn));
+      document.getElementById('view-voting').style.display = state.currentView === 'voting' ? '' : 'none';
+      document.getElementById('view-ballot').style.display = state.currentView === 'ballot' ? 'block' : 'none';
+      if (state.currentView === 'ballot') renderBallot();
+    });
+  });
+
+  document.getElementById('btn-prev-cat').addEventListener('click', () => {
+    if (state.activeIndex > 0) {
+      state.activeIndex--;
+      renderVotingStage();
+      scrollToStageOnMobile();
+    }
+  });
+
+  document.getElementById('btn-next-cat').addEventListener('click', () => {
+    if (state.activeIndex < state.categories.length - 1) {
+      state.activeIndex++;
+      renderVotingStage();
+      scrollToStageOnMobile();
+    }
+  });
+
+  document.getElementById('btn-close-modal').addEventListener('click', closeAuthModal);
+  document.getElementById('auth-modal').addEventListener('click', (e) => {
+    if (e.target.id === 'auth-modal') closeAuthModal();
+  });
+
+  document.getElementById('form-dev-login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const username = document.getElementById('dev-username').value.trim();
+    if (!username) return;
+    try {
+      const res = await fetch('/auth/dev-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error iniciando sesión');
+      closeAuthModal();
+      await loadMe();
+      renderAll();
+      showToast(`Conectado como ${data.user.display_name}`);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+}
+
+function scrollToStageOnMobile() {
+  if (window.innerWidth <= 960) {
+    document.getElementById('active-category-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+// ─── API Calls ───────────────────────────────────────────────────────────────
+
+async function loadConfig() {
+  const res = await fetch('/api/config');
+  state.config = await res.json();
+}
+
+async function loadMe() {
+  const res = await fetch('/api/me');
+  const data = await res.json();
+  state.user = data.authenticated ? data.user : null;
+  state.votes = data.votes || {};
+}
+
+async function loadCategories() {
+  const res = await fetch('/api/categories');
+  const data = await res.json();
+  state.categories = data.categories || [];
+}
+
+async function castVote(categoryId, nomineeId) {
+  if (!state.user) {
+    openAuthModal();
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category_id: categoryId, nominee_id: nomineeId })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (res.status === 401) {
+        openAuthModal();
+        return;
+      }
+      throw new Error(data.error || 'Error al votar');
+    }
+
+    state.votes = data.votes || {};
+    if (state.config?.show_live_results) {
+      await loadCategories();
+    }
+    renderAll();
+    showToast('¡Voto registrado!');
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function logout() {
+  await fetch('/auth/logout', { method: 'POST' });
+  state.user = null;
+  state.votes = {};
+  renderAll();
+  showToast('Sesión cerrada');
+}
+
+// ─── Rendering ───────────────────────────────────────────────────────────────
+
+function renderAll() {
+  renderConfig();
+  renderAuthBar();
+  renderProgress();
+  renderVotingStage();
+  if (state.currentView === 'ballot') renderBallot();
+}
+
+function renderConfig() {
+  const c = state.config;
+  if (!c) return;
+
+  document.getElementById('nav-event-title').textContent = `${c.event_short || 'COTY'} ${c.event_year || ''}`;
+  document.getElementById('nav-streamer-sub').textContent = String(c.streamer_login || 'YOCAPI_PR').toUpperCase();
+  document.getElementById('hero-event-title').textContent = c.event_title;
+  document.getElementById('hero-event-year').textContent = c.event_year || '';
+  document.getElementById('hero-event-subtitle').textContent = c.event_subtitle;
+
+  const pill = document.getElementById('voting-status-pill');
+  const pillText = document.getElementById('voting-status-text');
+  pill.classList.toggle('closed', !c.voting_open);
+  pillText.textContent = c.voting_open ? 'VOTACIONES ABIERTAS · EDICIÓN OFICIAL' : 'VOTACIONES CERRADAS';
+
+  document.getElementById('twitch-oauth-section').style.display = c.twitch_oauth_configured ? 'block' : 'none';
+  document.getElementById('dev-login-section').style.display = c.allow_dev_login ? 'block' : 'none';
+}
+
+function renderAuthBar() {
+  const bar = document.getElementById('auth-bar');
+  if (state.user) {
+    const avatar = state.user.profile_image || 'https://static-cdn.jtvnw.net/user-default-pictures-uv/de130ab0-def7-11e9-b668-784f43822e80-profile_image-300x300.png';
+    bar.innerHTML = `
+      <div class="user-pill">
+        <img src="${escapeHtml(avatar)}" alt="${escapeHtml(state.user.display_name)}" class="user-avatar">
+        <span class="user-name">${escapeHtml(state.user.display_name)}</span>
+        <button type="button" class="btn-ghost-sm" id="btn-logout">Salir</button>
+      </div>
+    `;
+    document.getElementById('btn-logout').addEventListener('click', logout);
+  } else {
+    bar.innerHTML = `
+      <button type="button" class="tga-btn tga-btn-twitch" id="btn-open-auth" style="padding: 8px 14px; font-size: 0.85rem;">
+        Conectar Twitch
+      </button>
+    `;
+    document.getElementById('btn-open-auth').addEventListener('click', openAuthModal);
+  }
+}
+
+function renderProgress() {
+  const total = state.categories.length;
+  const votedCount = state.categories.filter(c => Boolean(state.votes[c.id])).length;
+  document.getElementById('ballot-count').textContent = votedCount;
+
+  const railCounter = document.getElementById('rail-counter');
+  if (railCounter) {
+    railCounter.textContent = `${votedCount} / ${total}`;
+  }
+
+  const panel = document.getElementById('voter-progress-panel');
+  if (!state.user || total === 0) {
+    panel.style.display = 'none';
+    return;
+  }
+
+  panel.style.display = 'block';
+  document.getElementById('progress-count').textContent = `${votedCount} / ${total} CATEGORÍAS`;
+  const pct = total > 0 ? Math.round((votedCount / total) * 100) : 0;
+  document.getElementById('progress-fill').style.width = `${pct}%`;
+}
+
+function renderVotingStage() {
+  const chipsEl = document.getElementById('category-chips');
+  const stageEl = document.getElementById('active-category-stage');
+  const navEl = document.getElementById('stage-nav');
+
+  if (state.categories.length === 0) {
+    chipsEl.innerHTML = '';
+    navEl.style.display = 'none';
+    stageEl.innerHTML = `<div class="loading-box">Aún no hay categorías activas. Agrega categorías desde <a href="/admin" style="color: var(--gold-bright);">/admin</a>.</div>`;
+    return;
+  }
+
+  if (state.activeIndex >= state.categories.length) state.activeIndex = 0;
+
+  // Rail de categorías numerado estilo TGA
+  chipsEl.innerHTML = state.categories.map((cat, idx) => {
+    const isVoted = Boolean(state.votes[cat.id]);
+    const isActive = idx === state.activeIndex;
+    const num = String(idx + 1).padStart(2, '0');
+    return `
+      <button type="button" class="cat-chip ${isActive ? 'active' : ''} ${isVoted ? 'voted' : ''}" data-idx="${idx}">
+        <span class="cat-num">${num}</span>
+        <span class="cat-label">${escapeHtml(cat.title)}</span>
+        ${isVoted ? '<span class="chip-check">✓</span>' : ''}
+      </button>
+    `;
+  }).join('');
+
+  chipsEl.querySelectorAll('.cat-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeIndex = Number(btn.dataset.idx);
+      renderVotingStage();
+    });
+  });
+
+  // Categoría Activa
+  const cat = state.categories[state.activeIndex];
+  const selectedNomineeId = state.votes[cat.id];
+  const votingOpen = state.config?.voting_open !== false;
+  const showResults = Boolean(state.config?.show_live_results);
+  const hasVideos = (cat.nominees || []).some(n => Boolean(n.video_url));
+  const catNum = String(state.activeIndex + 1).padStart(2, '0');
+  const totalCats = String(state.categories.length).padStart(2, '0');
+
+  const nomineesHtml = (cat.nominees || []).map(nom => {
+    const isSelected = selectedNomineeId === nom.id;
+    const hasVideo = Boolean(nom.video_url);
+    const mediaHtml = hasVideo
+      ? `<video src="${escapeHtml(nom.video_url)}" controls preload="metadata" playsinline></video>`
+      : nom.image_url
+        ? `<img src="${escapeHtml(nom.image_url)}" alt="${escapeHtml(nom.name)}">`
+        : `<div class="nominee-placeholder">${escapeHtml(cat.icon || '🏆')}</div>`;
+
+    const authorHtml = hasVideo && nom.author
+      ? `
+        <div class="clip-author-row">
+          ${nom.image_url ? `<img src="${escapeHtml(nom.image_url)}" alt="${escapeHtml(nom.author)}" class="clip-author-avatar">` : ''}
+          <div class="clip-author-meta">
+            <span class="clip-author-label">Autor del clip</span>
+            <span class="clip-author-name">${escapeHtml(nom.author)}</span>
+          </div>
+        </div>
+      `
+      : '';
+
+    const resultBarHtml = showResults && typeof nom.votes === 'number'
+      ? `
+        <div class="result-bar-wrap">
+          <div class="result-bar-label">
+            <span>${nom.votes} votos</span>
+            <span>${nom.percent || 0}%</span>
+          </div>
+          <div class="result-bar-track">
+            <div class="result-bar-fill" style="width: ${nom.percent || 0}%"></div>
+          </div>
+        </div>
+      `
+      : '';
+
+    const clipHtml = nom.clip_url
+      ? `<a href="${escapeHtml(nom.clip_url)}" target="_blank" rel="noopener noreferrer" class="clip-link">Ver referencia ↗</a>`
+      : '';
+
+    const btnLabel = !votingOpen
+      ? 'Cerrado'
+      : isSelected
+        ? '✓ Votado'
+        : 'Votar';
+
+    const subtitleHtml = nom.subtitle && nom.subtitle.trim()
+      ? `<p class="nominee-sub">${escapeHtml(nom.subtitle)}</p>`
+      : '';
+
+    return `
+      <article class="nominee-card ${isSelected ? 'selected' : ''} ${hasVideo ? 'is-video' : ''}">
+        <div class="nominee-media ${hasVideo ? 'is-video' : ''}">
+          ${mediaHtml}
+          ${isSelected ? '<span class="voted-badge">Tu voto</span>' : ''}
+        </div>
+        <div class="nominee-body">
+          <h3 class="nominee-name">${escapeHtml(nom.name)}</h3>
+          ${authorHtml}
+          ${subtitleHtml}
+          ${resultBarHtml}
+          <div class="nominee-actions">
+            <button type="button"
+              class="btn-vote-card ${isSelected ? 'is-voted' : ''} btn-vote"
+              data-cat="${escapeHtml(cat.id)}"
+              data-nom="${escapeHtml(nom.id)}"
+              ${!votingOpen ? 'disabled' : ''}>
+              ${btnLabel}
+            </button>
+            ${clipHtml}
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  const authHintHtml = !state.user && votingOpen && (cat.nominees || []).length > 0
+    ? `
+      <div class="auth-hint-banner">
+        <span>Conecta tu cuenta de Twitch para emitir y guardar tu voto en cada categoría.</span>
+        <button type="button" class="tga-btn tga-btn-twitch" id="btn-banner-auth" style="padding: 7px 14px; font-size: 0.82rem;">Conectar Twitch</button>
+      </div>
+    `
+    : '';
+
+  stageEl.innerHTML = `
+    <div class="category-header">
+      <div>
+        <div class="category-kicker">CATEGORÍA ${catNum} / ${totalCats}</div>
+        <h2 class="category-title">${escapeHtml(cat.title)}</h2>
+        ${cat.subtitle ? `<p class="category-subtitle">${escapeHtml(cat.subtitle)}</p>` : ''}
+      </div>
+    </div>
+    ${authHintHtml}
+    <div class="nominees-grid ${hasVideos ? 'video-grid' : ''}">
+      ${nomineesHtml || `
+        <div class="empty-nominees-box">
+          <strong>NOMINADOS POR CONFIRMAR</strong>
+          <span>Pronto se revelarán los nominados oficiales de esta categoría.</span>
+        </div>
+      `}
+    </div>
+  `;
+
+  const bannerAuthBtn = document.getElementById('btn-banner-auth');
+  if (bannerAuthBtn) {
+    bannerAuthBtn.addEventListener('click', openAuthModal);
+  }
+
+  stageEl.querySelectorAll('.btn-vote').forEach(btn => {
+    btn.addEventListener('click', () => castVote(btn.dataset.cat, btn.dataset.nom));
+  });
+
+  const videos = stageEl.querySelectorAll('video');
+  videos.forEach(vid => {
+    vid.addEventListener('play', () => {
+      videos.forEach(other => {
+        if (other !== vid && !other.paused) other.pause();
+      });
+    });
+  });
+
+  navEl.style.display = state.categories.length > 1 ? 'flex' : 'none';
+  document.getElementById('btn-prev-cat').disabled = state.activeIndex === 0;
+  document.getElementById('btn-next-cat').disabled = state.activeIndex === state.categories.length - 1;
+}
+
+function renderBallot() {
+  const grid = document.getElementById('ballot-grid');
+  if (!state.user) {
+    grid.innerHTML = `
+      <div class="ballot-card" style="grid-column: 1 / -1; text-align: center; padding: 36px;">
+        <p style="color: var(--text-secondary); margin-bottom: 14px;">Conecta tu cuenta de Twitch para ver y guardar tu boleta oficial.</p>
+        <div><button type="button" class="tga-btn tga-btn-twitch" id="btn-ballot-auth">Conectar Twitch</button></div>
+      </div>
+    `;
+    document.getElementById('btn-ballot-auth').addEventListener('click', openAuthModal);
+    return;
+  }
+
+  grid.innerHTML = state.categories.map((cat, idx) => {
+    const nomId = state.votes[cat.id];
+    const nom = (cat.nominees || []).find(n => n.id === nomId);
+    const num = String(idx + 1).padStart(2, '0');
+    return `
+      <div class="ballot-card ${nom ? 'voted' : ''}">
+        <div class="ballot-cat">${num} · ${escapeHtml(cat.title)}</div>
+        ${nom
+          ? `<div class="ballot-pick">${escapeHtml(nom.author ? `${nom.name} (${nom.author})` : nom.name)}</div>`
+          : `<div class="ballot-empty">Pendiente por votar</div>`
+        }
+        <div>
+          <button type="button" class="btn-ghost-sm btn-go-cat" data-idx="${idx}">
+            ${nom ? 'Cambiar voto' : 'Ir a votar'}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('.btn-go-cat').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeIndex = Number(btn.dataset.idx);
+      document.querySelector('.nav-link[data-view="voting"]').click();
+      renderVotingStage();
+    });
+  });
+}
+
+// ─── Modal & Toast ───────────────────────────────────────────────────────────
+
+function openAuthModal() {
+  document.getElementById('auth-modal').style.display = 'grid';
+}
+
+function closeAuthModal() {
+  document.getElementById('auth-modal').style.display = 'none';
+}
+
+function showToast(msg, isError = false) {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `toast ${isError ? 'error' : ''}`;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
