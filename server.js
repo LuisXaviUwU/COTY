@@ -374,6 +374,11 @@ app.post('/api/vote', requireAuth, async (req, res) => {
             return res.status(400).json({ error: 'El nominado seleccionado no pertenece a esta categoría.' });
         }
 
+        const existingVotes = await db.getUserVotes(req.user.twitch_id);
+        if (existingVotes[category_id]) {
+            return res.status(403).json({ error: 'Ya emitiste tu voto definitivo en esta categoría y no puede modificarse.' });
+        }
+
         const vote = await db.castVote({
             twitch_id: req.user.twitch_id,
             username: req.user.username,
