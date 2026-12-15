@@ -8,7 +8,8 @@ const state = {
   votes: {}, // { [category_id]: nominee_id }
   categories: [],
   activeIndex: 0,
-  currentView: 'voting'
+  currentView: 'voting',
+  lastSyncHash: ''
 };
 
 // ─── Init ────────────────────────────────────────────────────────────────────
@@ -17,8 +18,36 @@ document.addEventListener('DOMContentLoaded', async () => {
   bindEvents();
   checkUrlErrors();
   await Promise.all([loadConfig(), loadMe(), loadCategories()]);
+  state.lastSyncHash = computeSyncHash();
   renderAll();
+  startLiveSync();
 });
+
+function computeSyncHash() {
+  return JSON.stringify({ c: state.config, cats: state.categories });
+}
+
+function startLiveSync() {
+  setInterval(async () => {
+    try {
+      await Promise.all([loadConfig(), loadCategories()]);
+      const nextHash = computeSyncHash();
+      if (nextHash !== state.lastSyncHash) {
+        state.lastSyncHash = nextHash;
+        // No interrumpir si un video está reproduciéndose en la vista actual
+        const activeVideoPlaying = Array.from(document.querySelectorAll('#active-category-stage video'))
+          .some(v => !v.paused && !v.ended);
+        renderConfig();
+        renderProgress();
+        if (state.currentView === 'winners') renderWinners();
+        if (state.currentView === 'ballot') renderBallot();
+        if (!activeVideoPlaying) {
+          renderVotingStage();
+        }
+      }
+    } catch (_) {}
+  }, 8000);
+}
 
 function checkUrlErrors() {
   const params = new URLSearchParams(window.location.search);
@@ -35,7 +64,9 @@ function bindEvents() {
       state.currentView = btn.dataset.view;
       document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b === btn));
       document.getElementById('view-voting').style.display = state.currentView === 'voting' ? '' : 'none';
+      document.getElementById('view-winners').style.display = state.currentView === 'winners' ? 'block' : 'none';
       document.getElementById('view-ballot').style.display = state.currentView === 'ballot' ? 'block' : 'none';
+      if (state.currentView === 'winners') renderWinners();
       if (state.currentView === 'ballot') renderBallot();
     });
   });
@@ -131,9 +162,10 @@ async function castVote(categoryId, nomineeId) {
     }
 
     state.votes = data.votes || {};
-    if (state.config?.show_live_results) {
+    if (state.config?.show_live_results || state.categories.some(c => c.winner_revealed)) {
       await loadCategories();
     }
+    state.lastSyncHash = computeSyncHash();
     renderAll();
     showToast('¡Voto registrado!');
   } catch (err) {
@@ -156,6 +188,7 @@ function renderAll() {
   renderAuthBar();
   renderProgress();
   renderVotingStage();
+  if (state.currentView === 'winners') renderWinners();
   if (state.currentView === 'ballot') renderBallot();
 }
 
@@ -222,6 +255,12 @@ function renderProgress() {
   document.getElementById('progress-fill').style.width = `${pct}%`;
 }
 
+function getCategoryWinnerVotes(cat) {
+  const noms = cat.nominees || [];
+  const maxVotes = Math.max(0, ...noms.map(n => n.votes || 0));
+  return maxVotes;
+}
+
 function renderVotingStage() {
   const chipsEl = document.getElementById('category-chips');
   const stageEl = document.getElementById('active-category-stage');
@@ -230,7 +269,7 @@ function renderVotingStage() {
   if (state.categories.length === 0) {
     chipsEl.innerHTML = '';
     navEl.style.display = 'none';
-    stageEl.innerHTML = `<div class="loading-box">Aún no hay categorías activas. Agrega categorías desde <a href="/admin" style="color: var(--gold-bright);">/admin</a>.</div>`;
+    stageEl.innerHTML = `<div class="loading-box">Aún no hay categorías activas.</div>`;
     return;
   }
 
@@ -241,11 +280,12 @@ function renderVotingStage() {
     const isVoted = Boolean(state.votes[cat.id]);
     const isActive = idx === state.activeIndex;
     const num = String(idx + 1).padStart(2, '0');
+    const indicator = cat.winner_revealed ? '👑' : isVoted ? '✓' : '';
     return `
       <button type="button" class="cat-chip ${isActive ? 'active' : ''} ${isVoted ? 'voted' : ''}" data-idx="${idx}">
         <span class="cat-num">${num}</span>
         <span class="cat-label">${escapeHtml(cat.title)}</span>
-        ${isVoted ? '<span class="chip-check">✓</span>' : ''}
+        ${indicator ? `<span class="chip-check">${indicator}</span>` : ''}
       </button>
     `;
   }).join('');
@@ -260,14 +300,16 @@ function renderVotingStage() {
   // Categoría Activa
   const cat = state.categories[state.activeIndex];
   const selectedNomineeId = state.votes[cat.id];
-  const votingOpen = state.config?.voting_open !== false;
-  const showResults = Boolean(state.config?.show_live_results);
+  const votingOpen = state.config?.voting_open !== false && !cat.voting_closed;
+  const showResults = Boolean(state.config?.show_live_results || cat.winner_revealed);
+  const topVotes = showResults ? getCategoryWinnerVotes(cat) : 0;
   const hasVideos = (cat.nominees || []).some(n => Boolean(n.video_url));
   const catNum = String(state.activeIndex + 1).padStart(2, '0');
   const totalCats = String(state.categories.length).padStart(2, '0');
 
   const nomineesHtml = (cat.nominees || []).map(nom => {
     const isSelected = selectedNomineeId === nom.id;
+    const isWinner = showResults && topVotes > 0 && nom.votes === topVotes;
     const hasVideo = Boolean(nom.video_url);
     const mediaHtml = hasVideo
       ? `<video src="${escapeHtml(nom.video_url)}" controls preload="metadata" playsinline></video>`
@@ -316,9 +358,10 @@ function renderVotingStage() {
       : '';
 
     return `
-      <article class="nominee-card ${isSelected ? 'selected' : ''} ${hasVideo ? 'is-video' : ''}">
+      <article class="nominee-card ${isSelected ? 'selected' : ''} ${isWinner ? 'is-winner' : ''} ${hasVideo ? 'is-video' : ''}">
         <div class="nominee-media ${hasVideo ? 'is-video' : ''}">
           ${mediaHtml}
+          ${isWinner ? '<span class="winner-badge">👑 Ganador</span>' : ''}
           ${isSelected ? '<span class="voted-badge">Tu voto</span>' : ''}
         </div>
         <div class="nominee-body">
@@ -353,7 +396,10 @@ function renderVotingStage() {
   stageEl.innerHTML = `
     <div class="category-header">
       <div>
-        <div class="category-kicker">CATEGORÍA ${catNum} / ${totalCats}</div>
+        <div class="category-kicker">
+          CATEGORÍA ${catNum} / ${totalCats}
+          ${cat.winner_revealed ? ' · 👑 GANADOR REVELADO' : !votingOpen ? ' · VOTACIÓN CERRADA' : ''}
+        </div>
         <h2 class="category-title">${escapeHtml(cat.title)}</h2>
         ${cat.subtitle ? `<p class="category-subtitle">${escapeHtml(cat.subtitle)}</p>` : ''}
       </div>
@@ -390,6 +436,47 @@ function renderVotingStage() {
   navEl.style.display = state.categories.length > 1 ? 'flex' : 'none';
   document.getElementById('btn-prev-cat').disabled = state.activeIndex === 0;
   document.getElementById('btn-next-cat').disabled = state.activeIndex === state.categories.length - 1;
+}
+
+function renderWinners() {
+  const grid = document.getElementById('winners-grid');
+  const showAll = Boolean(state.config?.show_live_results);
+
+  grid.innerHTML = state.categories.map((cat, idx) => {
+    const num = String(idx + 1).padStart(2, '0');
+    const isRevealed = showAll || Boolean(cat.winner_revealed);
+    const noms = (cat.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+    const winner = isRevealed && noms[0] && (noms[0].votes || 0) > 0 ? noms[0] : null;
+
+    return `
+      <div class="ballot-card ${winner ? 'voted' : ''}">
+        <div class="ballot-cat">${num} · ${escapeHtml(cat.title)}</div>
+        ${winner
+          ? `
+            <div style="display:flex; align-items:center; gap:12px;">
+              ${winner.image_url ? `<img src="${escapeHtml(winner.image_url)}" alt="${escapeHtml(winner.name)}" style="width:46px; height:46px; object-fit:cover; border:1px solid var(--gold-bright);">` : ''}
+              <div>
+                <div class="ballot-pick">👑 ${escapeHtml(winner.author ? `${winner.name} (${winner.author})` : winner.name)}</div>
+                <div style="font-size:0.78rem; color:var(--text-secondary);">${winner.votes} votos (${winner.percent || 0}%)</div>
+              </div>
+            </div>
+          `
+          : `<div class="ballot-empty">${isRevealed ? 'Sin votos registrados aún' : 'Por revelar en la ceremonia'}</div>`
+        }
+        <div>
+          <button type="button" class="btn-ghost-sm btn-go-cat-win" data-idx="${idx}">Ver categoría</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  grid.querySelectorAll('.btn-go-cat-win').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.activeIndex = Number(btn.dataset.idx);
+      document.querySelector('.nav-link[data-view="voting"]').click();
+      renderVotingStage();
+    });
+  });
 }
 
 function renderBallot() {
