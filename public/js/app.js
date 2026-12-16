@@ -16,7 +16,9 @@ const state = {
   selectedCanvasNominee: '',
   selectedCanvasWinnerCat: '',
   canvasSearch: '',
-  presentedCategories: new Set()
+  presentedCategories: new Set(),
+  ceremonyPreview: false,
+  previewKey: ''
 };
 
 // ─── Init ────────────────────────────────────────────────────────────────────
@@ -90,6 +92,11 @@ function checkUrlErrors() {
   if (authError) {
     showToast(authError, true);
     window.history.replaceState({}, document.title, window.location.pathname);
+  }
+  if (params.get('ceremony_preview') === '1') {
+    state.ceremonyPreview = true;
+    state.previewKey = params.get('key') || sessionStorage.getItem('coty_admin_key') || '';
+    if (state.previewKey) sessionStorage.setItem('coty_admin_key', state.previewKey);
   }
 }
 
@@ -224,6 +231,17 @@ async function loadMe() {
 }
 
 async function loadCategories() {
+  if (state.ceremonyPreview) {
+    const headers = state.previewKey ? { 'x-admin-key': state.previewKey } : {};
+    const res = await fetch('/api/admin/ceremony-preview', { headers });
+    if (res.ok) {
+      const data = await res.json();
+      state.categories = data.categories || [];
+      return;
+    }
+    showToast('No tienes permisos de admin para el ensayo privado.', true);
+    state.ceremonyPreview = false;
+  }
   const res = await fetch('/api/categories');
   if (!res.ok) return;
   const data = await res.json();
@@ -304,7 +322,7 @@ async function logout() {
 // ─── Rendering ───────────────────────────────────────────────────────────────
 
 function isCeremonyMode() {
-  return Boolean(state.config?.show_live_results);
+  return Boolean(state.config?.show_live_results || state.ceremonyPreview);
 }
 
 function renderAll() {
@@ -313,6 +331,10 @@ function renderAll() {
   renderProgress();
 
   const ceremonyMode = isCeremonyMode();
+  const rehearsalBanner = document.getElementById('rehearsal-banner');
+  if (rehearsalBanner) {
+    rehearsalBanner.style.display = state.ceremonyPreview ? 'flex' : 'none';
+  }
   const votingNavBtn = document.querySelector('.nav-link[data-view="voting"]');
   if (votingNavBtn) {
     votingNavBtn.style.display = ceremonyMode ? 'none' : '';
@@ -340,6 +362,10 @@ function renderConfig() {
   document.getElementById('hero-event-subtitle').textContent = c.event_subtitle;
 
   const ceremonyMode = isCeremonyMode();
+  const rehearsalBanner = document.getElementById('rehearsal-banner');
+  if (rehearsalBanner) {
+    rehearsalBanner.style.display = state.ceremonyPreview ? 'flex' : 'none';
+  }
   const votingNavBtn = document.querySelector('.nav-link[data-view="voting"]');
   if (votingNavBtn) votingNavBtn.style.display = ceremonyMode ? 'none' : '';
 
@@ -642,7 +668,7 @@ function renderWinners() {
   const stageEl = document.getElementById('winners-stage');
   const navEl = document.getElementById('winners-stage-nav');
   const counterEl = document.getElementById('winners-rail-counter');
-  const showAll = Boolean(state.config?.show_live_results);
+  const showAll = Boolean(state.config?.show_live_results || state.ceremonyPreview);
 
   if (state.categories.length === 0) {
     listEl.innerHTML = '';
@@ -940,7 +966,7 @@ function renderCanvasStudio() {
 
   // Poblar selector táctil de ganadores revelados
   const winPicker = document.getElementById('canvas-winner-picker');
-  const showAll = Boolean(state.config?.show_live_results);
+  const showAll = Boolean(state.config?.show_live_results || state.ceremonyPreview);
   const revealedCats = state.categories.filter(cat => {
     if (!showAll && !cat.winner_revealed) return false;
     return (cat.nominees || []).some(n => (n.votes || 0) > 0);

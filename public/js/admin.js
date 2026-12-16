@@ -75,6 +75,13 @@ function bindAdminEvents() {
     }
   });
 
+  document.getElementById('btn-private-rehearsal').addEventListener('click', () => {
+    const url = adminKey
+      ? `/?ceremony_preview=1&key=${encodeURIComponent(adminKey)}`
+      : '/?ceremony_preview=1';
+    window.open(url, '_blank', 'noopener');
+  });
+
   document.getElementById('form-settings').addEventListener('submit', async (e) => {
     e.preventDefault();
     const payload = {
