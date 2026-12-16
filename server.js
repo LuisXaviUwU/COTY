@@ -29,6 +29,7 @@ const TWITCH_OAUTH_CONFIGURED = Boolean(
 );
 const ALLOW_DEV_LOGIN = process.env.ALLOW_DEV_LOGIN === 'true' || (!TWITCH_OAUTH_CONFIGURED && process.env.NODE_ENV !== 'production');
 const ADMIN_KEY = process.env.ADMIN_KEY || 'coty_admin_2026';
+const SESSION_SECRET = process.env.SESSION_SECRET || TWITCH_CLIENT_SECRET || ADMIN_KEY || 'coty_session_secret_2026';
 const ADMIN_TWITCH_LOGINS = (process.env.ADMIN_TWITCH_LOGINS || STREAMER_LOGIN)
     .split(',')
     .map(s => s.trim().toLowerCase())
@@ -157,6 +158,42 @@ function isCookieSecure(req) {
     return req.secure || req.headers['x-forwarded-proto'] === 'https';
 }
 
+function createSignedSessionToken(user, ttlDays = 14) {
+    const payload = {
+        tid: String(user.twitch_id),
+        u: String(user.username).toLowerCase(),
+        dn: user.display_name || user.username,
+        img: user.profile_image || '',
+        exp: Date.now() + ttlDays * 86400_000
+    };
+    const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+    const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+    return `${body}.${sig}`;
+}
+
+function verifySignedSessionToken(token) {
+    if (!token || !token.includes('.')) return null;
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [body, sig] = parts;
+    const expected = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+    if (sig.length !== expected.length) return null;
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    try {
+        const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+        if (!p?.tid || !p?.exp || Date.now() > p.exp) return null;
+        return {
+            twitch_id: p.tid,
+            username: p.u,
+            display_name: p.dn,
+            profile_image: p.img || '',
+            expires_at: new Date(p.exp).toISOString()
+        };
+    } catch (_) {
+        return null;
+    }
+}
+
 function setSessionCookie(req, res, token) {
     res.cookie('coty_session', token, {
         httpOnly: true,
@@ -170,6 +207,11 @@ async function getAuthenticatedUser(req) {
     const token = req.cookies?.coty_session || req.headers.authorization?.replace('Bearer ', '').trim();
     if (!token) return null;
 
+    // 1. Verificar token firmado (0 lecturas a Firestore)
+    const signedSession = verifySignedSessionToken(token);
+    if (signedSession) return signedSession;
+
+    // 2. Fallback para sesiones antiguas guardadas en BD/caché
     const cached = sessionsCache.get(token);
     if (cached && (Date.now() - cached.cachedAt) < SESSION_CACHE_TTL_MS) {
         if (new Date(cached.session.expires_at) > new Date()) {
@@ -344,11 +386,11 @@ app.get('/auth/twitch/callback', async (req, res) => {
             display_name: twitchUser.display_name,
             profile_image: twitchUser.profile_image_url
         });
-        dataCache.usersCount = null;
+        if (savedUser._isNew && dataCache.usersCount !== null) {
+            dataCache.usersCount++;
+        }
 
-        const sessionToken = crypto.randomBytes(32).toString('hex');
-        const createdSession = await db.createSession(sessionToken, savedUser);
-        sessionsCache.set(sessionToken, { session: createdSession, cachedAt: Date.now() });
+        const sessionToken = createSignedSessionToken(savedUser);
         setSessionCookie(req, res, sessionToken);
 
         res.redirect('/');
@@ -374,11 +416,11 @@ app.post('/auth/dev-login', async (req, res) => {
         display_name: req.body?.display_name?.trim() || rawUsername,
         profile_image: ''
     });
-    dataCache.usersCount = null;
+    if (savedUser._isNew && dataCache.usersCount !== null) {
+        dataCache.usersCount++;
+    }
 
-    const sessionToken = crypto.randomBytes(32).toString('hex');
-    const createdSession = await db.createSession(sessionToken, savedUser);
-    sessionsCache.set(sessionToken, { session: createdSession, cachedAt: Date.now() });
+    const sessionToken = createSignedSessionToken(savedUser);
     setSessionCookie(req, res, sessionToken);
 
     res.json({ ok: true, user: savedUser });
@@ -386,7 +428,7 @@ app.post('/auth/dev-login', async (req, res) => {
 
 app.post('/auth/logout', async (req, res) => {
     const token = req.cookies?.coty_session;
-    if (token) {
+    if (token && !token.includes('.')) {
         sessionsCache.delete(token);
         await db.deleteSession(token).catch(() => {});
     }
@@ -543,6 +585,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
             db_mode: db.getMode(),
             twitch_oauth_configured: TWITCH_OAUTH_CONFIGURED,
             settings: appSettings,
+            usage: db.getUsageStats(),
             stats: {
                 total_users: totalUsers,
                 unique_voters: uniqueVoters,

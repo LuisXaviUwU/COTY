@@ -12,6 +12,31 @@ let mode = 'sqlite';
 let firestoreDb = null;
 let sqliteDb = null;
 
+const usageStats = {
+    reads: 0,
+    writes: 0,
+    deletes: 0,
+    since: new Date().toISOString(),
+    daily_read_limit: 50000,
+    daily_write_limit: 20000
+};
+
+function trackRead(count = 1) {
+    usageStats.reads += Math.max(1, Number(count) || 1);
+}
+
+function trackWrite(count = 1) {
+    usageStats.writes += Math.max(1, Number(count) || 1);
+}
+
+function trackDelete(count = 1) {
+    usageStats.deletes += Math.max(1, Number(count) || 1);
+}
+
+function getUsageStats() {
+    return { ...usageStats };
+}
+
 function initDatabase() {
     // 1. Intentar Firebase Firestore si está configurado
     try {
@@ -138,6 +163,12 @@ async function upsertUser({ twitch_id, username, display_name, profile_image }) 
     if (mode === 'firestore') {
         const ref = firestoreDb.collection('coty_users').doc(id);
         const snap = await ref.get();
+        trackRead(1);
+        const existing = snap.exists ? snap.data() : null;
+        const changed = !existing
+            || existing.username !== cleanUser
+            || existing.display_name !== (display_name || cleanUser)
+            || existing.profile_image !== (profile_image || '');
         const data = {
             twitch_id: id,
             username: cleanUser,
@@ -146,8 +177,11 @@ async function upsertUser({ twitch_id, username, display_name, profile_image }) 
             last_login_at: now
         };
         if (!snap.exists) data.created_at = now;
-        await ref.set(data, { merge: true });
-        return { ...(snap.exists ? snap.data() : {}), ...data };
+        if (changed) {
+            await ref.set(data, { merge: true });
+            trackWrite(1);
+        }
+        return { ...(existing || {}), ...data, _isNew: !snap.exists };
     }
 
     const existing = sqliteDb.prepare('SELECT * FROM users WHERE twitch_id = ?').get(id);
@@ -167,8 +201,9 @@ async function upsertUser({ twitch_id, username, display_name, profile_image }) 
 
 async function getAllUsersCount() {
     if (mode === 'firestore') {
-        const snap = await firestoreDb.collection('coty_users').get();
-        return snap.size;
+        const agg = await firestoreDb.collection('coty_users').count().get();
+        trackRead(1);
+        return agg.data().count || 0;
     }
     const row = sqliteDb.prepare('SELECT COUNT(*) as total FROM users').get();
     return row ? row.total : 0;
@@ -243,6 +278,7 @@ async function getCategories({ includeInactive = false } = {}) {
     let list = [];
     if (mode === 'firestore') {
         const snap = await firestoreDb.collection('coty_categories').get();
+        trackRead(snap.size || 1);
         list = snap.docs.map(d => d.data());
     } else {
         const rows = sqliteDb.prepare('SELECT * FROM categories').all();
@@ -271,6 +307,7 @@ async function getCategories({ includeInactive = false } = {}) {
 async function getCategoryById(id) {
     if (mode === 'firestore') {
         const snap = await firestoreDb.collection('coty_categories').doc(id).get();
+        trackRead(1);
         return snap.exists ? snap.data() : null;
     }
     const r = sqliteDb.prepare('SELECT * FROM categories WHERE id = ?').get(id);
@@ -308,6 +345,7 @@ async function saveCategory(cat) {
 
     if (mode === 'firestore') {
         await firestoreDb.collection('coty_categories').doc(payload.id).set(payload, { merge: true });
+        trackWrite(1);
         return payload;
     }
 
@@ -354,11 +392,16 @@ async function saveCategory(cat) {
 async function deleteCategory(id) {
     if (mode === 'firestore') {
         await firestoreDb.collection('coty_categories').doc(id).delete();
+        trackDelete(1);
         // Limpiar votos de esa categoría
         const votesSnap = await firestoreDb.collection('coty_votes').where('category_id', '==', id).get();
+        trackRead(votesSnap.size || 1);
         const batch = firestoreDb.batch();
         votesSnap.forEach(doc => batch.delete(doc.ref));
-        if (!votesSnap.empty) await batch.commit();
+        if (!votesSnap.empty) {
+            await batch.commit();
+            trackDelete(votesSnap.size);
+        }
         return;
     }
     sqliteDb.prepare('DELETE FROM categories WHERE id = ?').run(id);
@@ -374,17 +417,17 @@ async function castVote({ twitch_id, username, category_id, nominee_id }) {
 
     if (mode === 'firestore') {
         const ref = firestoreDb.collection('coty_votes').doc(voteId);
-        const snap = await ref.get();
         const data = {
             id: voteId,
             twitch_id: tid,
             username: String(username).toLowerCase(),
             category_id,
             nominee_id,
-            voted_at: snap.exists ? snap.data().voted_at : now,
+            voted_at: now,
             updated_at: now
         };
         await ref.set(data);
+        trackWrite(1);
         return data;
     }
 
@@ -425,6 +468,7 @@ async function getUserVotes(twitch_id) {
 async function getAllVotes() {
     if (mode === 'firestore') {
         const snap = await firestoreDb.collection('coty_votes').get();
+        trackRead(snap.size || 1);
         return snap.docs.map(d => d.data());
     }
     return sqliteDb.prepare('SELECT * FROM votes').all();
@@ -434,6 +478,7 @@ async function deleteVote(voteId) {
     const id = String(voteId);
     if (mode === 'firestore') {
         await firestoreDb.collection('coty_votes').doc(id).delete();
+        trackDelete(1);
         return;
     }
     sqliteDb.prepare('DELETE FROM votes WHERE id = ?').run(id);
@@ -444,6 +489,7 @@ async function deleteVote(voteId) {
 async function getAppSettings() {
     if (mode === 'firestore') {
         const snap = await firestoreDb.collection('coty_settings').doc('global').get();
+        trackRead(1);
         return snap.exists ? snap.data() : null;
     }
     const row = sqliteDb.prepare('SELECT value FROM app_settings WHERE key = ?').get('global');
@@ -454,6 +500,7 @@ async function saveAppSettings(settings) {
     const now = new Date().toISOString();
     if (mode === 'firestore') {
         await firestoreDb.collection('coty_settings').doc('global').set({ ...settings, updated_at: now }, { merge: true });
+        trackWrite(1);
         return;
     }
     const json = JSON.stringify(settings);
@@ -535,6 +582,7 @@ async function importAllData(data) {
 module.exports = {
     initDatabase,
     getMode,
+    getUsageStats,
     upsertUser,
     getAllUsersCount,
     createSession,
