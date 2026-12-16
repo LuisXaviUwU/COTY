@@ -283,7 +283,14 @@
       <div class="panel">
         <div class="panel-head">
           <h2>GANADORES Y CONTEO POR CATEGORÍA</h2>
-          <button type="button" id="btn-seed-reset" class="tga-btn tga-btn-outline tga-btn-sm">↻ CARGAR DESDE SEED</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btn-export-backup" class="tga-btn tga-btn-outline tga-btn-sm">⬇ EXPORTAR RESPALDO</button>
+            <label class="tga-btn tga-btn-outline tga-btn-sm" style="cursor:pointer;">
+              ⬆ IMPORTAR RESPALDO
+              <input type="file" id="input-import-backup" accept=".json,application/json" style="display:none;">
+            </label>
+            <button type="button" id="btn-seed-reset" class="tga-btn tga-btn-outline tga-btn-sm">↻ CARGAR DESDE SEED</button>
+          </div>
         </div>
         <div id="admin-categories-list"></div>
       </div>
