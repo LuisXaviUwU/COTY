@@ -165,11 +165,13 @@ function scrollToStageOnMobile() {
 
 async function loadConfig() {
   const res = await fetch('/api/config');
+  if (!res.ok) return;
   state.config = await res.json();
 }
 
 async function loadMe() {
   const res = await fetch('/api/me');
+  if (!res.ok) return;
   const data = await res.json();
   state.user = data.authenticated ? data.user : null;
   state.votes = data.votes || {};
@@ -177,6 +179,7 @@ async function loadMe() {
 
 async function loadCategories() {
   const res = await fetch('/api/categories');
+  if (!res.ok) return;
   const data = await res.json();
   state.categories = data.categories || [];
 }
