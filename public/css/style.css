@@ -242,6 +242,44 @@ html, body {
   padding: 36px 28px 80px;
 }
 
+.maintenance-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 20px;
+  margin-bottom: 26px;
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  border-left: 4px solid var(--rose);
+}
+.maintenance-icon {
+  font-size: 1.4rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+.maintenance-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.maintenance-body strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+  color: #fecdd3;
+}
+.maintenance-body p {
+  font-size: 0.92rem;
+  color: #ffe4e6;
+  line-height: 1.45;
+}
+.maintenance-sign {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  margin-top: 2px;
+}
+
 .hero {
   display: flex;
   align-items: flex-end;
