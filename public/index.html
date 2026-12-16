@@ -149,7 +149,9 @@
                 <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn" data-mode="ballot">MI
                   BOLETA</button>
                 <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn"
-                  data-mode="winner">GANADORES</button>
+                  data-mode="winner">GANADOR</button>
+                <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn"
+                  data-mode="all_winners">RESUMEN 2026</button>
               </div>
 
               <div id="canvas-ctrl-nominee" class="canvas-ctrl-group">
@@ -168,6 +170,11 @@
                 <div id="canvas-winner-picker" class="canvas-picker-list"></div>
                 <p class="canvas-hint" id="canvas-winner-hint">Solo aparecen categorías cuyo ganador ya fue anunciado en
                   la ceremonia.</p>
+              </div>
+
+              <div id="canvas-ctrl-all-winners" class="canvas-ctrl-group" style="display: none;">
+                <p class="canvas-hint">Genera el póster oficial con todos los ganadores de las 7 categorías en formato
+                  horizontal estilo GOTY.</p>
               </div>
 
               <div class="canvas-actions-row">
