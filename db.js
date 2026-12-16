@@ -456,6 +456,73 @@ async function saveAppSettings(settings) {
     }
 }
 
+// ─── Respaldo / Migración (Export / Import) ─────────────────────────────────
+
+async function exportAllData() {
+    let users = [];
+    if (mode === 'firestore') {
+        const uSnap = await firestoreDb.collection('coty_users').get();
+        users = uSnap.docs.map(d => d.data());
+    } else {
+        users = sqliteDb.prepare('SELECT * FROM users').all();
+    }
+    const categories = await getCategories({ includeInactive: true });
+    const votes = await getAllVotes();
+    const settings = await getAppSettings();
+    return {
+        exported_at: new Date().toISOString(),
+        users,
+        categories,
+        votes,
+        settings
+    };
+}
+
+async function importAllData(data) {
+    const users = Array.isArray(data?.users) ? data.users : [];
+    const categories = Array.isArray(data?.categories) ? data.categories : [];
+    const votes = Array.isArray(data?.votes) ? data.votes : [];
+    const settings = data?.settings || null;
+
+    if (mode === 'firestore') {
+        // Escribir en lotes de 400 (límite Firestore batch = 500)
+        const ops = [];
+        for (const u of users) {
+            if (!u?.twitch_id) continue;
+            ops.push({ ref: firestoreDb.collection('coty_users').doc(String(u.twitch_id)), data: u });
+        }
+        for (const c of categories) {
+            if (!c?.id) continue;
+            ops.push({ ref: firestoreDb.collection('coty_categories').doc(String(c.id)), data: c });
+        }
+        for (const v of votes) {
+            if (!v?.id) continue;
+            ops.push({ ref: firestoreDb.collection('coty_votes').doc(String(v.id)), data: v });
+        }
+        for (let i = 0; i < ops.length; i += 400) {
+            const batch = firestoreDb.batch();
+            ops.slice(i, i + 400).forEach(op => batch.set(op.ref, op.data, { merge: true }));
+            await batch.commit();
+        }
+        if (settings) {
+            await saveAppSettings(settings);
+        }
+        return { users: users.length, categories: categories.length, votes: votes.length };
+    }
+
+    for (const u of users) {
+        if (u?.twitch_id) await upsertUser(u);
+    }
+    for (const c of categories) {
+        if (c?.id) await saveCategory(c);
+    }
+    for (const v of votes) {
+        if (v?.twitch_id && v?.category_id && v?.nominee_id) await castVote(v);
+    }
+    if (settings) await saveAppSettings(settings);
+    return { users: users.length, categories: categories.length, votes: votes.length };
+}
+
 module.exports = {
     initDatabase,
     getMode,
@@ -472,5 +539,7 @@ module.exports = {
     getUserVotes,
     getAllVotes,
     getAppSettings,
-    saveAppSettings
+    saveAppSettings,
+    exportAllData,
+    importAllData
 };

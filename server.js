@@ -45,8 +45,48 @@ const DEFAULT_SETTINGS = {
 
 let appSettings = { ...DEFAULT_SETTINGS };
 
+// Caché en memoria para reducir lecturas en Firestore en >99%
+const dataCache = {
+    categories: null,
+    votes: null,
+    usersCount: null
+};
+
+async function getCachedCategories({ includeInactive = false } = {}) {
+    if (!dataCache.categories) {
+        dataCache.categories = await db.getCategories({ includeInactive: true });
+    }
+    if (includeInactive) return dataCache.categories;
+    return dataCache.categories.filter(c => c.is_active !== false);
+}
+
+async function getCachedVotes() {
+    if (!dataCache.votes) {
+        dataCache.votes = await db.getAllVotes();
+    }
+    return dataCache.votes;
+}
+
+async function getCachedUsersCount() {
+    if (dataCache.usersCount === null) {
+        dataCache.usersCount = await db.getAllUsersCount();
+    }
+    return dataCache.usersCount;
+}
+
+function getCachedUserVotesMap(votes, twitchId) {
+    const tid = String(twitchId);
+    const map = {};
+    for (const v of votes) {
+        if (String(v.twitch_id) === tid) {
+            map[v.category_id] = v.nominee_id;
+        }
+    }
+    return map;
+}
+
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '10mb' }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -243,6 +283,7 @@ app.get('/auth/twitch/callback', async (req, res) => {
             display_name: twitchUser.display_name,
             profile_image: twitchUser.profile_image_url
         });
+        dataCache.usersCount = null;
 
         const sessionToken = crypto.randomBytes(32).toString('hex');
         await db.createSession(sessionToken, savedUser);
@@ -271,6 +312,7 @@ app.post('/auth/dev-login', async (req, res) => {
         display_name: req.body?.display_name?.trim() || rawUsername,
         profile_image: ''
     });
+    dataCache.usersCount = null;
 
     const sessionToken = crypto.randomBytes(32).toString('hex');
     await db.createSession(sessionToken, savedUser);
@@ -305,7 +347,8 @@ app.get('/api/me', async (req, res) => {
         if (!user) {
             return res.json({ authenticated: false, user: null, votes: {} });
         }
-        const votes = await db.getUserVotes(user.twitch_id);
+        const allVotes = await getCachedVotes();
+        const votes = getCachedUserVotesMap(allVotes, user.twitch_id);
         res.json({
             authenticated: true,
             user: {
@@ -325,12 +368,12 @@ app.get('/api/me', async (req, res) => {
 
 app.get('/api/categories', async (req, res) => {
     try {
-        const categories = await db.getCategories({ includeInactive: false });
+        const categories = await getCachedCategories({ includeInactive: false });
         const needsResults = appSettings.show_live_results || categories.some(c => c.winner_revealed);
         if (!needsResults) {
             return res.json({ categories });
         }
-        const votes = await db.getAllVotes();
+        const votes = await getCachedVotes();
         const withResults = computeResults(categories, votes);
         const filtered = withResults.map(cat => {
             if (appSettings.show_live_results || cat.winner_revealed) {
@@ -361,7 +404,8 @@ app.post('/api/vote', requireAuth, async (req, res) => {
             return res.status(400).json({ error: 'Falta category_id o nominee_id.' });
         }
 
-        const category = await db.getCategoryById(category_id);
+        const categories = await getCachedCategories({ includeInactive: true });
+        const category = categories.find(c => c.id === category_id);
         if (!category || !category.is_active) {
             return res.status(404).json({ error: 'La categoría no existe o no está activa.' });
         }
@@ -374,7 +418,8 @@ app.post('/api/vote', requireAuth, async (req, res) => {
             return res.status(400).json({ error: 'El nominado seleccionado no pertenece a esta categoría.' });
         }
 
-        const existingVotes = await db.getUserVotes(req.user.twitch_id);
+        const allVotes = await getCachedVotes();
+        const existingVotes = getCachedUserVotesMap(allVotes, req.user.twitch_id);
         if (existingVotes[category_id]) {
             return res.status(403).json({ error: 'Ya emitiste tu voto definitivo en esta categoría y no puede modificarse.' });
         }
@@ -385,8 +430,11 @@ app.post('/api/vote', requireAuth, async (req, res) => {
             category_id,
             nominee_id
         });
+        if (dataCache.votes) {
+            dataCache.votes.push(vote);
+        }
 
-        const userVotes = await db.getUserVotes(req.user.twitch_id);
+        const userVotes = getCachedUserVotesMap(await getCachedVotes(), req.user.twitch_id);
         res.json({ ok: true, vote, votes: userVotes });
     } catch (err) {
         console.error('Error en /api/vote:', err);
@@ -398,8 +446,8 @@ app.get('/api/results', async (req, res) => {
     if (!appSettings.show_live_results) {
         return res.status(403).json({ error: 'Los resultados están ocultos hasta la ceremonia.' });
     }
-    const categories = await db.getCategories({ includeInactive: false });
-    const votes = await db.getAllVotes();
+    const categories = await getCachedCategories({ includeInactive: false });
+    const votes = await getCachedVotes();
     res.json({ results: computeResults(categories, votes) });
 });
 
@@ -412,9 +460,9 @@ app.get('/admin', (req, res) => {
 app.get('/api/admin/overview', requireAdmin, async (req, res) => {
     try {
         const [categories, votes, totalUsers] = await Promise.all([
-            db.getCategories({ includeInactive: true }),
-            db.getAllVotes(),
-            db.getAllUsersCount()
+            getCachedCategories({ includeInactive: true }),
+            getCachedVotes(),
+            getCachedUsersCount()
         ]);
 
         const uniqueVoters = new Set(votes.map(v => v.twitch_id)).size;
@@ -492,6 +540,7 @@ app.post('/api/admin/categories', requireAdmin, async (req, res) => {
             winner_revealed: body.winner_revealed !== undefined ? Boolean(body.winner_revealed) : Boolean(existingCat?.winner_revealed),
             nominees
         });
+        dataCache.categories = null;
 
         res.json({ ok: true, category: saved });
     } catch (err) {
@@ -515,6 +564,7 @@ app.post('/api/admin/category-control', requireAdmin, async (req, res) => {
             voting_closed: voting_closed !== undefined ? Boolean(voting_closed) : Boolean(cat.voting_closed),
             winner_revealed: winner_revealed !== undefined ? Boolean(winner_revealed) : Boolean(cat.winner_revealed)
         });
+        dataCache.categories = null;
         res.json({ ok: true, category: saved });
     } catch (err) {
         console.error('Error en /api/admin/category-control:', err);
@@ -525,6 +575,8 @@ app.post('/api/admin/category-control', requireAdmin, async (req, res) => {
 app.delete('/api/admin/categories/:id', requireAdmin, async (req, res) => {
     try {
         await db.deleteCategory(req.params.id);
+        dataCache.categories = null;
+        dataCache.votes = null;
         res.json({ ok: true });
     } catch (err) {
         console.error('Error en DELETE /api/admin/categories:', err);
@@ -541,10 +593,39 @@ app.post('/api/admin/seed-reset', requireAdmin, async (req, res) => {
         for (const cat of seedCategories) {
             await db.saveCategory(cat);
         }
+        dataCache.categories = null;
+        dataCache.votes = null;
         res.json({ ok: true, count: seedCategories.length });
     } catch (err) {
         console.error('Error en /api/admin/seed-reset:', err);
         res.status(500).json({ error: 'Error restaurando categorías.' });
+    }
+});
+
+app.get('/api/admin/export-backup', requireAdmin, async (req, res) => {
+    try {
+        const backup = await db.exportAllData();
+        res.setHeader('Content-Disposition', 'attachment; filename="coty-backup.json"');
+        res.json(backup);
+    } catch (err) {
+        console.error('Error en /api/admin/export-backup:', err);
+        res.status(500).json({ error: 'Error exportando respaldo.' });
+    }
+});
+
+app.post('/api/admin/import-backup', requireAdmin, async (req, res) => {
+    try {
+        const result = await db.importAllData(req.body);
+        dataCache.categories = null;
+        dataCache.votes = null;
+        dataCache.usersCount = null;
+        if (req.body?.settings) {
+            appSettings = { ...DEFAULT_SETTINGS, ...req.body.settings };
+        }
+        res.json({ ok: true, imported: result });
+    } catch (err) {
+        console.error('Error en /api/admin/import-backup:', err);
+        res.status(500).json({ error: 'Error importando respaldo.' });
     }
 });
 
