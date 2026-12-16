@@ -49,11 +49,28 @@ let appSettings = { ...DEFAULT_SETTINGS };
 const dataCache = {
     categories: null,
     votes: null,
-    usersCount: null
+    usersCount: null,
+    dbCooldownUntil: 0,
+    dataVersion: 1
 };
+const sessionsCache = new Map(); // token -> { session, cachedAt }
+const SESSION_CACHE_TTL_MS = 15 * 60 * 1000;
+
+function markDbQuotaCooldown(err) {
+    if (String(err?.message || '').includes('RESOURCE_EXHAUSTED')) {
+        dataCache.dbCooldownUntil = Date.now() + 60_000;
+    }
+}
+
+function isDbInCooldown() {
+    return Date.now() < dataCache.dbCooldownUntil;
+}
 
 async function getCachedCategories({ includeInactive = false } = {}) {
     if (!dataCache.categories) {
+        if (isDbInCooldown()) {
+            return includeInactive ? seedCategories : seedCategories.filter(c => c.is_active !== false);
+        }
         try {
             const dbCats = await db.getCategories({ includeInactive: true });
             if (dbCats && dbCats.length > 0) {
@@ -62,7 +79,8 @@ async function getCachedCategories({ includeInactive = false } = {}) {
                 return includeInactive ? seedCategories : seedCategories.filter(c => c.is_active !== false);
             }
         } catch (err) {
-            console.warn('⚠️ [Cache] No se pudo leer categorías de la BD (' + err.message + '). Usando respaldo local seed-categories.');
+            markDbQuotaCooldown(err);
+            console.warn('⚠️ [Cache] Usando respaldo local seed-categories:', err.message);
             return includeInactive ? seedCategories : seedCategories.filter(c => c.is_active !== false);
         }
     }
@@ -72,14 +90,26 @@ async function getCachedCategories({ includeInactive = false } = {}) {
 
 async function getCachedVotes() {
     if (!dataCache.votes) {
-        dataCache.votes = await db.getAllVotes();
+        if (isDbInCooldown()) return [];
+        try {
+            dataCache.votes = await db.getAllVotes();
+        } catch (err) {
+            markDbQuotaCooldown(err);
+            throw err;
+        }
     }
     return dataCache.votes;
 }
 
 async function getCachedUsersCount() {
     if (dataCache.usersCount === null) {
-        dataCache.usersCount = await db.getAllUsersCount();
+        if (isDbInCooldown()) return 0;
+        try {
+            dataCache.usersCount = await db.getAllUsersCount();
+        } catch (err) {
+            markDbQuotaCooldown(err);
+            return 0;
+        }
     }
     return dataCache.usersCount;
 }
@@ -98,6 +128,8 @@ function getCachedUserVotesMap(votes, twitchId) {
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(cookieParser());
+app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '1d' }));
+app.use('/video', express.static(path.join(__dirname, 'public', 'video'), { maxAge: '1d' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -137,7 +169,26 @@ function setSessionCookie(req, res, token) {
 async function getAuthenticatedUser(req) {
     const token = req.cookies?.coty_session || req.headers.authorization?.replace('Bearer ', '').trim();
     if (!token) return null;
-    return await db.getSession(token);
+
+    const cached = sessionsCache.get(token);
+    if (cached && (Date.now() - cached.cachedAt) < SESSION_CACHE_TTL_MS) {
+        if (new Date(cached.session.expires_at) > new Date()) {
+            return cached.session;
+        }
+        sessionsCache.delete(token);
+    }
+
+    if (isDbInCooldown()) return null;
+    try {
+        const session = await db.getSession(token);
+        if (session) {
+            sessionsCache.set(token, { session, cachedAt: Date.now() });
+        }
+        return session;
+    } catch (err) {
+        markDbQuotaCooldown(err);
+        return null;
+    }
 }
 
 async function requireAuth(req, res, next) {
@@ -296,7 +347,8 @@ app.get('/auth/twitch/callback', async (req, res) => {
         dataCache.usersCount = null;
 
         const sessionToken = crypto.randomBytes(32).toString('hex');
-        await db.createSession(sessionToken, savedUser);
+        const createdSession = await db.createSession(sessionToken, savedUser);
+        sessionsCache.set(sessionToken, { session: createdSession, cachedAt: Date.now() });
         setSessionCookie(req, res, sessionToken);
 
         res.redirect('/');
@@ -325,7 +377,8 @@ app.post('/auth/dev-login', async (req, res) => {
     dataCache.usersCount = null;
 
     const sessionToken = crypto.randomBytes(32).toString('hex');
-    await db.createSession(sessionToken, savedUser);
+    const createdSession = await db.createSession(sessionToken, savedUser);
+    sessionsCache.set(sessionToken, { session: createdSession, cachedAt: Date.now() });
     setSessionCookie(req, res, sessionToken);
 
     res.json({ ok: true, user: savedUser });
@@ -334,7 +387,8 @@ app.post('/auth/dev-login', async (req, res) => {
 app.post('/auth/logout', async (req, res) => {
     const token = req.cookies?.coty_session;
     if (token) {
-        await db.deleteSession(token);
+        sessionsCache.delete(token);
+        await db.deleteSession(token).catch(() => {});
     }
     res.clearCookie('coty_session');
     res.json({ ok: true });
@@ -347,7 +401,8 @@ app.get('/api/config', (req, res) => {
         ...appSettings,
         streamer_login: STREAMER_LOGIN,
         twitch_oauth_configured: TWITCH_OAUTH_CONFIGURED,
-        allow_dev_login: ALLOW_DEV_LOGIN
+        allow_dev_login: ALLOW_DEV_LOGIN,
+        data_version: dataCache.dataVersion
     });
 });
 
@@ -449,6 +504,7 @@ app.post('/api/vote', requireAuth, async (req, res) => {
         if (dataCache.votes) {
             dataCache.votes.push(vote);
         }
+        dataCache.dataVersion++;
 
         const userVotes = getCachedUserVotesMap(await getCachedVotes(), req.user.twitch_id);
         res.json({ ok: true, vote, votes: userVotes });
@@ -515,6 +571,7 @@ app.post('/api/admin/settings', requireAdmin, async (req, res) => {
         };
         appSettings = updated;
         await db.saveAppSettings(appSettings);
+        dataCache.dataVersion++;
         res.json({ ok: true, settings: appSettings });
     } catch (err) {
         console.error('Error en /api/admin/settings:', err);
@@ -557,7 +614,7 @@ app.post('/api/admin/categories', requireAdmin, async (req, res) => {
             nominees
         });
         dataCache.categories = null;
-
+        dataCache.dataVersion++;
         res.json({ ok: true, category: saved });
     } catch (err) {
         console.error('Error en /api/admin/categories:', err);
@@ -581,6 +638,7 @@ app.post('/api/admin/category-control', requireAdmin, async (req, res) => {
             winner_revealed: winner_revealed !== undefined ? Boolean(winner_revealed) : Boolean(cat.winner_revealed)
         });
         dataCache.categories = null;
+        dataCache.dataVersion++;
         res.json({ ok: true, category: saved });
     } catch (err) {
         console.error('Error en /api/admin/category-control:', err);
@@ -593,6 +651,7 @@ app.delete('/api/admin/categories/:id', requireAdmin, async (req, res) => {
         await db.deleteCategory(req.params.id);
         dataCache.categories = null;
         dataCache.votes = null;
+        dataCache.dataVersion++;
         res.json({ ok: true });
     } catch (err) {
         console.error('Error en DELETE /api/admin/categories:', err);
@@ -611,6 +670,7 @@ app.post('/api/admin/seed-reset', requireAdmin, async (req, res) => {
         }
         dataCache.categories = null;
         dataCache.votes = null;
+        dataCache.dataVersion++;
         res.json({ ok: true, count: seedCategories.length });
     } catch (err) {
         console.error('Error en /api/admin/seed-reset:', err);
@@ -638,6 +698,7 @@ app.post('/api/admin/import-backup', requireAdmin, async (req, res) => {
         if (req.body?.settings) {
             appSettings = { ...DEFAULT_SETTINGS, ...req.body.settings };
         }
+        dataCache.dataVersion++;
         res.json({ ok: true, imported: result });
     } catch (err) {
         console.error('Error en /api/admin/import-backup:', err);
@@ -647,22 +708,28 @@ app.post('/api/admin/import-backup', requireAdmin, async (req, res) => {
 
 // ─── Arranque del Servidor ───────────────────────────────────────────────────
 
-async function start() {
-    db.initDatabase();
+process.on('unhandledRejection', (err) => {
+    console.error('⚠️ UnhandledRejection:', err?.message || err);
+});
 
-    // Cargar settings desde la nube / SQLite
+process.on('uncaughtException', (err) => {
+    console.error('⚠️ UncaughtException:', err?.message || err);
+});
+
+async function warmupCache() {
     try {
         const storedSettings = await db.getAppSettings();
         if (storedSettings) {
             appSettings = { ...DEFAULT_SETTINGS, ...storedSettings };
+            dataCache.dataVersion++;
         } else {
             await db.saveAppSettings(appSettings);
         }
     } catch (err) {
+        markDbQuotaCooldown(err);
         console.error('⚠️ Error cargando appSettings:', err.message);
     }
 
-    // Sembrar categorías de ejemplo si la BD está vacía
     try {
         const existingCats = await db.getCategories({ includeInactive: true });
         if (existingCats.length === 0) {
@@ -670,14 +737,26 @@ async function start() {
             for (const cat of seedCategories) {
                 await db.saveCategory(cat);
             }
+            dataCache.categories = [...seedCategories];
+        } else {
+            dataCache.categories = existingCats;
         }
+        dataCache.dataVersion++;
     } catch (err) {
-        console.error('⚠️ Error en seed de categorías:', err.message);
+        markDbQuotaCooldown(err);
+        console.error('⚠️ Error en seed/warmup de categorías:', err.message);
     }
+}
+
+async function start() {
+    db.initDatabase();
 
     app.listen(PORT, () => {
         console.log(`🏆 Capibara Of The Year (COTY) activo en http://localhost:${PORT}`);
         console.log(`   Modo DB: ${db.getMode().toUpperCase()} | Twitch OAuth: ${TWITCH_OAUTH_CONFIGURED ? 'ACTIVO' : 'NO CONFIGURADO (Dev Login: ' + ALLOW_DEV_LOGIN + ')'}`);
+
+        // Precargar caché sin bloquear el arranque / healthcheck de Render
+        warmupCache();
 
         // Anti-Sleep Keep-Alive para Render (ping cada 8 min para evitar que Render lo apague)
         const rawTargetUrl = process.env.RENDER_EXTERNAL_URL || process.env.APP_URL || '';
