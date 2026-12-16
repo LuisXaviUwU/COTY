@@ -205,6 +205,13 @@ async function loadOverview(silent = false) {
   document.getElementById('stat-cats').textContent = overviewData.stats.total_categories;
   document.getElementById('stat-db').textContent = `${overviewData.db_mode.toUpperCase()} · OAuth ${overviewData.twitch_oauth_configured ? 'ON' : 'DEV'}`;
 
+  if (overviewData.usage) {
+    const u = overviewData.usage;
+    const pct = Math.min(100, Math.round((u.reads / (u.daily_read_limit || 50000)) * 1000) / 10);
+    document.getElementById('stat-reads').textContent = `${u.reads.toLocaleString()} (${pct}%)`;
+    document.getElementById('stat-reads-sub').textContent = `${u.writes} escrituras · ${u.deletes} borrados · límite 50k/día`;
+  }
+
   const s = overviewData.settings;
   renderCeremonyControls(s);
 
