@@ -8,13 +8,15 @@ const state = {
   votes: {}, // { [category_id]: nominee_id }
   categories: [],
   activeIndex: 0,
+  winnersIndex: 0,
   currentView: 'voting',
   lastSyncHash: '',
   pendingVote: null,
   canvasMode: 'nominee',
   selectedCanvasNominee: '',
   selectedCanvasWinnerCat: '',
-  canvasSearch: ''
+  canvasSearch: '',
+  presentedCategories: new Set()
 };
 
 // ─── Init ────────────────────────────────────────────────────────────────────
@@ -41,15 +43,37 @@ function startLiveSync() {
       if (nextVersion && prevVersion && nextVersion === prevVersion) {
         return;
       }
+      const prevRevealedMap = {};
+      state.categories.forEach(c => { prevRevealedMap[c.id] = Boolean(c.winner_revealed); });
+
       await loadCategories();
       const nextHash = computeSyncHash();
       if (nextHash !== state.lastSyncHash) {
         state.lastSyncHash = nextHash;
+
+        // Si alguna categoría acaba de revelar ganador en vivo, lanzar el Presentador Capibara
+        const newlyRevealed = state.categories.find(c => c.winner_revealed && !prevRevealedMap[c.id]);
+        if (newlyRevealed && window.COTYPresenter) {
+          const sorted = (newlyRevealed.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+          if (sorted[0] && (sorted[0].votes || 0) > 0) {
+            window.COTYPresenter.present(newlyRevealed, sorted[0], 0, {
+              onReveal: (catId) => {
+                state.presentedCategories.add(catId);
+                renderAll();
+              }
+            });
+          }
+        }
+
         // No interrumpir si un video está reproduciéndose en la vista actual
         const activeVideoPlaying = Array.from(document.querySelectorAll('#active-category-stage video'))
           .some(v => !v.paused && !v.ended);
         renderConfig();
         renderProgress();
+        if (isCeremonyMode() && state.currentView === 'voting') {
+          switchView('winners');
+          return;
+        }
         if (state.currentView === 'winners') renderWinners();
         if (state.currentView === 'ballot') renderBallot();
         if (!activeVideoPlaying) {
@@ -69,19 +93,35 @@ function checkUrlErrors() {
   }
 }
 
+function switchView(viewName) {
+  state.currentView = viewName;
+  document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
+  document.getElementById('view-voting').style.display = viewName === 'voting' ? '' : 'none';
+  document.getElementById('view-winners').style.display = viewName === 'winners' ? '' : 'none';
+  document.getElementById('view-ballot').style.display = viewName === 'ballot' ? 'block' : 'none';
+  document.getElementById('view-canvas').style.display = viewName === 'canvas' ? 'block' : 'none';
+  if (viewName === 'winners') renderWinners();
+  if (viewName === 'ballot') renderBallot();
+  if (viewName === 'canvas') renderCanvasStudio();
+}
+
 function bindEvents() {
   document.querySelectorAll('.nav-link').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.currentView = btn.dataset.view;
-      document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b === btn));
-      document.getElementById('view-voting').style.display = state.currentView === 'voting' ? '' : 'none';
-      document.getElementById('view-winners').style.display = state.currentView === 'winners' ? 'block' : 'none';
-      document.getElementById('view-ballot').style.display = state.currentView === 'ballot' ? 'block' : 'none';
-      document.getElementById('view-canvas').style.display = state.currentView === 'canvas' ? 'block' : 'none';
-      if (state.currentView === 'winners') renderWinners();
-      if (state.currentView === 'ballot') renderBallot();
-      if (state.currentView === 'canvas') renderCanvasStudio();
-    });
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
+
+  document.getElementById('btn-win-prev').addEventListener('click', () => {
+    if (state.winnersIndex > 0) {
+      state.winnersIndex--;
+      renderWinners();
+    }
+  });
+
+  document.getElementById('btn-win-next').addEventListener('click', () => {
+    if (state.winnersIndex < state.categories.length - 1) {
+      state.winnersIndex++;
+      renderWinners();
+    }
   });
 
   document.querySelectorAll('.canvas-mode-btn').forEach(btn => {
@@ -263,10 +303,26 @@ async function logout() {
 
 // ─── Rendering ───────────────────────────────────────────────────────────────
 
+function isCeremonyMode() {
+  return Boolean(state.config?.show_live_results);
+}
+
 function renderAll() {
   renderConfig();
   renderAuthBar();
   renderProgress();
+
+  const ceremonyMode = isCeremonyMode();
+  const votingNavBtn = document.querySelector('.nav-link[data-view="voting"]');
+  if (votingNavBtn) {
+    votingNavBtn.style.display = ceremonyMode ? 'none' : '';
+  }
+
+  if (ceremonyMode && state.currentView === 'voting') {
+    switchView('winners');
+    return;
+  }
+
   renderVotingStage();
   if (state.currentView === 'winners') renderWinners();
   if (state.currentView === 'ballot') renderBallot();
@@ -283,10 +339,18 @@ function renderConfig() {
   document.getElementById('hero-event-year').textContent = c.event_year || '';
   document.getElementById('hero-event-subtitle').textContent = c.event_subtitle;
 
+  const ceremonyMode = isCeremonyMode();
+  const votingNavBtn = document.querySelector('.nav-link[data-view="voting"]');
+  if (votingNavBtn) votingNavBtn.style.display = ceremonyMode ? 'none' : '';
+
   const pill = document.getElementById('voting-status-pill');
   const pillText = document.getElementById('voting-status-text');
   pill.classList.toggle('closed', !c.voting_open);
-  pillText.textContent = c.voting_open ? 'VOTACIONES ABIERTAS · EDICIÓN OFICIAL' : 'VOTACIONES CERRADAS';
+  pillText.textContent = ceremonyMode
+    ? 'CEREMONIA DE GANADORES · EN VIVO'
+    : c.voting_open
+      ? 'VOTACIONES ABIERTAS · EDICIÓN OFICIAL'
+      : 'VOTACIONES CERRADAS';
 
   document.getElementById('twitch-oauth-section').style.display = c.twitch_oauth_configured ? 'block' : 'none';
   document.getElementById('dev-login-section').style.display = c.allow_dev_login ? 'block' : 'none';
@@ -383,7 +447,9 @@ function renderVotingStage() {
   const selectedNomineeId = state.votes[cat.id];
   const hasVotedCategory = Boolean(selectedNomineeId);
   const votingOpen = state.config?.voting_open !== false && !cat.voting_closed;
-  const showResults = Boolean(state.config?.show_live_results || cat.winner_revealed);
+  const resultsAvailable = Boolean(state.config?.show_live_results || cat.winner_revealed);
+  const hasPresented = state.presentedCategories.has(cat.id);
+  const showResults = resultsAvailable && hasPresented;
   const topVotes = showResults ? getCategoryWinnerVotes(cat) : 0;
   const hasVideos = (cat.nominees || []).some(n => Boolean(n.video_url));
   const catNum = String(state.activeIndex + 1).padStart(2, '0');
@@ -479,17 +545,42 @@ function renderVotingStage() {
     `
     : '';
 
+  const sortedByVotes = resultsAvailable
+    ? (cat.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0))
+    : [];
+  const revealedWinner = resultsAvailable && sortedByVotes[0] && (sortedByVotes[0].votes || 0) > 0
+    ? sortedByVotes[0]
+    : null;
+  const awaitingPresenter = Boolean(revealedWinner && !hasPresented);
+  const canPreviewPresenter = Boolean(state.config?.allow_dev_login && cat.id === 'clip-del-ano' && (cat.nominees || []).length > 0);
+  const presentBtnHtml = revealedWinner
+    ? `<button type="button" class="tga-btn tga-btn-gold" id="btn-present-cat" style="padding: 9px 16px; font-size: 0.86rem;">🎙️ ${awaitingPresenter ? 'ANUNCIAR GANADOR' : 'REPETIR PRESENTACIÓN'}</button>`
+    : canPreviewPresenter
+      ? `<button type="button" class="tga-btn tga-btn-outline" id="btn-present-cat" style="padding: 9px 16px; font-size: 0.86rem;">🎙️ PROBAR PRESENTADOR</button>`
+      : '';
+
+  const presenterRequiredBanner = awaitingPresenter
+    ? `
+      <div class="auth-hint-banner" style="background: rgba(201, 164, 92, 0.14); border-color: var(--gold-bright); color: #fef3c7;">
+        <span>🎙️ <strong>¡El ganador ya está listo!</strong> Primero escucha al Presentador Capibara para anunciarlo y marcarlo en pantalla.</span>
+        <button type="button" class="tga-btn tga-btn-gold" id="btn-banner-present" style="padding: 7px 14px; font-size: 0.82rem;">ANUNCIAR AHORA</button>
+      </div>
+    `
+    : '';
+
   stageEl.innerHTML = `
     <div class="category-header">
       <div>
         <div class="category-kicker">
           CATEGORÍA ${catNum} / ${totalCats}
-          ${cat.winner_revealed ? ' · 👑 GANADOR REVELADO' : !votingOpen ? ' · VOTACIÓN CERRADA' : ''}
+          ${showResults ? ' · 👑 GANADOR REVELADO' : awaitingPresenter ? ' · 🎙️ LISTO PARA ANUNCIAR' : !votingOpen ? ' · VOTACIÓN CERRADA' : ''}
         </div>
         <h2 class="category-title">${escapeHtml(cat.title)}</h2>
         ${cat.subtitle ? `<p class="category-subtitle">${escapeHtml(cat.subtitle)}</p>` : ''}
       </div>
+      ${presentBtnHtml}
     </div>
+    ${presenterRequiredBanner}
     ${authHintHtml}
     <div class="nominees-grid ${hasVideos ? 'video-grid' : ''}">
       ${nomineesHtml || `
@@ -505,6 +596,28 @@ function renderVotingStage() {
   if (bannerAuthBtn) {
     bannerAuthBtn.addEventListener('click', openAuthModal);
   }
+
+  const triggerPresentation = () => {
+    if (!window.COTYPresenter) return;
+    const targetNominee = revealedWinner
+      || (cat.nominees || []).find(n => n.id === selectedNomineeId)
+      || (cat.nominees || [])[0];
+    const idx = (cat.nominees || []).findIndex(n => n.id === targetNominee?.id);
+    if (targetNominee) {
+      window.COTYPresenter.present(cat, targetNominee, idx >= 0 ? idx : 0, {
+        onReveal: (catId) => {
+          state.presentedCategories.add(catId);
+          renderAll();
+        }
+      });
+    }
+  };
+
+  const presentCatBtn = document.getElementById('btn-present-cat');
+  if (presentCatBtn) presentCatBtn.addEventListener('click', triggerPresentation);
+
+  const presentBannerBtn = document.getElementById('btn-banner-present');
+  if (presentBannerBtn) presentBannerBtn.addEventListener('click', triggerPresentation);
 
   stageEl.querySelectorAll('.btn-vote').forEach(btn => {
     btn.addEventListener('click', () => requestVoteConfirmation(btn.dataset.cat, btn.dataset.nom));
@@ -525,44 +638,193 @@ function renderVotingStage() {
 }
 
 function renderWinners() {
-  const grid = document.getElementById('winners-grid');
+  const listEl = document.getElementById('winners-cat-list');
+  const stageEl = document.getElementById('winners-stage');
+  const navEl = document.getElementById('winners-stage-nav');
+  const counterEl = document.getElementById('winners-rail-counter');
   const showAll = Boolean(state.config?.show_live_results);
 
-  grid.innerHTML = state.categories.map((cat, idx) => {
-    const num = String(idx + 1).padStart(2, '0');
-    const isRevealed = showAll || Boolean(cat.winner_revealed);
-    const noms = (cat.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
-    const winner = isRevealed && noms[0] && (noms[0].votes || 0) > 0 ? noms[0] : null;
+  if (state.categories.length === 0) {
+    listEl.innerHTML = '';
+    navEl.style.display = 'none';
+    stageEl.innerHTML = '<div class="loading-box">No hay categorías disponibles.</div>';
+    return;
+  }
 
+  if (state.winnersIndex >= state.categories.length) state.winnersIndex = 0;
+
+  const presentedCount = state.categories.filter(c => state.presentedCategories.has(c.id)).length;
+  if (counterEl) counterEl.textContent = `${presentedCount} / ${state.categories.length}`;
+
+  listEl.innerHTML = state.categories.map((cat, idx) => {
+    const isActive = idx === state.winnersIndex;
+    const isPresented = state.presentedCategories.has(cat.id);
+    const isReady = showAll || Boolean(cat.winner_revealed);
+    const num = String(idx + 1).padStart(2, '0');
+    const icon = isPresented ? '👑' : isReady ? '🎙️' : '';
     return `
-      <div class="ballot-card ${winner ? 'voted' : ''}">
-        <div class="ballot-cat">${num} · ${escapeHtml(cat.title)}</div>
-        ${winner
-          ? `
-            <div style="display:flex; align-items:center; gap:12px;">
-              ${winner.image_url ? `<img src="${escapeHtml(winner.image_url)}" alt="${escapeHtml(winner.name)}" style="width:46px; height:46px; object-fit:cover; border:1px solid var(--gold-bright);">` : ''}
-              <div>
-                <div class="ballot-pick">👑 ${escapeHtml(winner.author ? `${winner.name} (${winner.author})` : winner.name)}</div>
-                <div style="font-size:0.78rem; color:var(--text-secondary);">${winner.votes} votos (${winner.percent || 0}%)</div>
-              </div>
-            </div>
-          `
-          : `<div class="ballot-empty">${isRevealed ? 'Sin votos registrados aún' : 'Por revelar en la ceremonia'}</div>`
-        }
-        <div>
-          <button type="button" class="btn-ghost-sm btn-go-cat-win" data-idx="${idx}">Ver categoría</button>
-        </div>
-      </div>
+      <button type="button" class="cat-chip ${isActive ? 'active' : ''}" data-idx="${idx}">
+        <span class="cat-num">${num}</span>
+        <span class="cat-label">${escapeHtml(cat.title)}</span>
+        ${icon ? `<span class="chip-check">${icon}</span>` : ''}
+      </button>
     `;
   }).join('');
 
-  grid.querySelectorAll('.btn-go-cat-win').forEach(btn => {
+  listEl.querySelectorAll('.cat-chip').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.activeIndex = Number(btn.dataset.idx);
-      document.querySelector('.nav-link[data-view="voting"]').click();
-      renderVotingStage();
+      state.winnersIndex = Number(btn.dataset.idx);
+      renderWinners();
     });
   });
+
+  const cat = state.categories[state.winnersIndex];
+  const catNum = String(state.winnersIndex + 1).padStart(2, '0');
+  const totalCats = String(state.categories.length).padStart(2, '0');
+  const isRevealed = showAll || Boolean(cat.winner_revealed);
+  const hasPresented = state.presentedCategories.has(cat.id);
+
+  const sorted = (cat.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+  const winner = isRevealed && sorted[0] && (sorted[0].votes || 0) > 0 ? sorted[0] : null;
+  const top3 = sorted.slice(0, 3);
+
+  let bodyHtml = '';
+
+  if (!isRevealed) {
+    bodyHtml = `
+      <div class="empty-nominees-box">
+        <strong>POR REVELAR EN LA CEREMONIA</strong>
+        <span>El ganador de esta categoría aún no se ha anunciado.</span>
+      </div>
+    `;
+  } else if (!winner) {
+    bodyHtml = `
+      <div class="empty-nominees-box">
+        <strong>SIN VOTOS REGISTRADOS</strong>
+        <span>Aún no hay votos suficientes para declarar un ganador en esta categoría.</span>
+      </div>
+    `;
+  } else if (!hasPresented) {
+    bodyHtml = `
+      <div class="ceremony-mystery-box">
+        <div class="ceremony-mystery-icon">
+          <img src="/img/coty-logo.jpg" alt="Capibara Presentador">
+        </div>
+        <h3>EL SOBRE ESTÁ CERRADO</h3>
+        <p>Escucha al Presentador Capibara con los audios oficiales y el redoble de tambores para revelar al ganador y el Top 3 de <strong>${escapeHtml(cat.title)}</strong>.</p>
+        <button type="button" class="tga-btn tga-btn-gold" id="btn-ceremony-reveal">
+          🎙️ REVELAR GANADOR CON PRESENTADOR
+        </button>
+      </div>
+    `;
+  } else {
+    const isVideoWin = Boolean(winner.video_url);
+    const mediaHtml = isVideoWin
+      ? `<video src="${escapeHtml(winner.video_url)}" controls preload="metadata" playsinline></video>`
+      : `<img src="${escapeHtml(winner.image_url || '/img/coty-logo.jpg')}" alt="${escapeHtml(winner.name)}">`;
+
+    const displayName = winner.author ? winner.author : winner.name;
+    const subInfo = winner.author && winner.name !== winner.author
+      ? `${winner.name}${winner.subtitle ? ' · ' + winner.subtitle : ''}`
+      : (winner.subtitle || '');
+
+    const medals = ['🥇', '🥈', '🥉'];
+    const top3Html = top3.map((nom, idx) => {
+      const label = nom.author ? `${nom.name} (${nom.author})` : nom.name;
+      const thumb = nom.image_url || '/img/coty-logo.jpg';
+      return `
+        <div class="top3-card rank-${idx + 1}">
+          <div class="top3-rank">${medals[idx] || `#${idx + 1}`}</div>
+          <img src="${escapeHtml(thumb)}" alt="${escapeHtml(label)}" class="top3-avatar">
+          <div class="top3-meta">
+            <div class="top3-name">${escapeHtml(label)}</div>
+            <div class="top3-votes">${nom.votes || 0} votos (${nom.percent || 0}%)</div>
+            <div class="result-bar-track">
+              <div class="result-bar-fill" style="width: ${nom.percent || 0}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    bodyHtml = `
+      <div class="winner-showcase-card ${isVideoWin ? 'is-video-win' : ''}">
+        <div class="winner-showcase-media">${mediaHtml}</div>
+        <div class="winner-showcase-info">
+          <div class="winner-showcase-crown">👑 GANADOR OFICIAL · COTY 2026</div>
+          <h3 class="winner-showcase-name">${escapeHtml(displayName)}</h3>
+          ${subInfo ? `<p class="winner-showcase-sub">${escapeHtml(subInfo)}</p>` : ''}
+          <div class="winner-showcase-stats">
+            <span>${winner.votes} votos</span>
+            <span>·</span>
+            <span>${winner.percent || 0}% de la categoría</span>
+          </div>
+          <div class="winner-showcase-actions">
+            <button type="button" class="tga-btn tga-btn-outline" id="btn-ceremony-replay" style="padding: 8px 14px; font-size: 0.82rem;">↻ REPETIR PRESENTACIÓN</button>
+            <button type="button" class="tga-btn tga-btn-gold" id="btn-ceremony-png" style="padding: 8px 14px; font-size: 0.82rem;">📥 DESCARGAR PNG</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="top3-section">
+        <div class="top3-heading">🏆 TOP 3 DE LA CATEGORÍA</div>
+        <div class="top3-grid">${top3Html}</div>
+      </div>
+    `;
+  }
+
+  stageEl.innerHTML = `
+    <div class="category-header">
+      <div>
+        <div class="category-kicker">CEREMONIA ${catNum} / ${totalCats}</div>
+        <h2 class="category-title">${escapeHtml(cat.title)}</h2>
+        ${cat.subtitle ? `<p class="category-subtitle">${escapeHtml(cat.subtitle)}</p>` : ''}
+      </div>
+    </div>
+    ${bodyHtml}
+  `;
+
+  const revealBtn = document.getElementById('btn-ceremony-reveal');
+  if (revealBtn && winner && window.COTYPresenter) {
+    revealBtn.addEventListener('click', () => {
+      window.COTYPresenter.present(cat, winner, 0, {
+        onReveal: (catId) => {
+          state.presentedCategories.add(catId);
+          renderAll();
+        }
+      });
+    });
+  }
+
+  const replayBtn = document.getElementById('btn-ceremony-replay');
+  if (replayBtn && winner && window.COTYPresenter) {
+    replayBtn.addEventListener('click', () => {
+      window.COTYPresenter.present(cat, winner, 0);
+    });
+  }
+
+  const pngBtn = document.getElementById('btn-ceremony-png');
+  if (pngBtn && winner && window.COTYCanvas) {
+    pngBtn.addEventListener('click', async () => {
+      const hiddenCanvas = document.getElementById('coty-canvas-preview');
+      await window.COTYCanvas.renderWinnerCanvas(hiddenCanvas, {
+        categoryTitle: cat.title,
+        winnerName: winner.name,
+        winnerAuthor: winner.author || '',
+        winnerImage: winner.image_url || '/img/coty-logo.jpg',
+        votes: winner.votes || 0,
+        percent: winner.percent || 0,
+        showStats: true,
+        eventTitle: state.config?.event_title || 'Capibara Of The Year',
+        eventYear: state.config?.event_year || '2026'
+      });
+      window.COTYCanvas.downloadCanvas(hiddenCanvas, `ganador-${cat.id}.png`);
+    });
+  }
+
+  navEl.style.display = state.categories.length > 1 ? 'flex' : 'none';
+  document.getElementById('btn-win-prev').disabled = state.winnersIndex === 0;
+  document.getElementById('btn-win-next').disabled = state.winnersIndex === state.categories.length - 1;
 }
 
 function renderBallot() {

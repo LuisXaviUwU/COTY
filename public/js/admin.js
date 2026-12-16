@@ -43,6 +43,9 @@ function bindAdminEvents() {
   });
 
   document.getElementById('btn-refresh-now').addEventListener('click', () => loadOverview());
+  document.getElementById('input-search-votes').addEventListener('input', () => {
+    if (overviewData) renderVotesList(overviewData.votes || [], overviewData.categories || []);
+  });
 
   document.getElementById('btn-toggle-global-voting').addEventListener('click', async () => {
     if (!overviewData) return;
@@ -212,6 +215,7 @@ async function loadOverview(silent = false) {
   }
 
   renderCategoriesList(overviewData.categories || []);
+  renderVotesList(overviewData.votes || [], overviewData.categories || []);
 }
 
 function renderCeremonyControls(s) {
@@ -358,6 +362,71 @@ function renderCategoriesList(categories) {
       if (res.ok) {
         showToast('Categoría eliminada');
         loadOverview();
+      }
+    });
+  });
+}
+
+function renderVotesList(votes, categories) {
+  const container = document.getElementById('admin-votes-list');
+  if (!container) return;
+
+  const query = (document.getElementById('input-search-votes')?.value || '').trim().toLowerCase();
+  const catMap = new Map(categories.map(c => [c.id, c]));
+
+  const enriched = votes
+    .slice()
+    .sort((a, b) => String(b.voted_at || '').localeCompare(String(a.voted_at || '')))
+    .map(v => {
+      const cat = catMap.get(v.category_id);
+      const nom = (cat?.nominees || []).find(n => n.id === v.nominee_id);
+      return {
+        ...v,
+        catTitle: cat?.title || v.category_id,
+        nomName: nom ? (nom.author ? `${nom.name} (${nom.author})` : nom.name) : v.nominee_id
+      };
+    })
+    .filter(v => {
+      if (!query) return true;
+      return (
+        v.username.toLowerCase().includes(query) ||
+        v.catTitle.toLowerCase().includes(query) ||
+        v.nomName.toLowerCase().includes(query)
+      );
+    });
+
+  if (enriched.length === 0) {
+    container.innerHTML = '<p style="color:var(--text-muted); font-size:0.86rem;">No hay votos que coincidan.</p>';
+    return;
+  }
+
+  container.innerHTML = enriched.map(v => `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 12px; border-bottom:1px solid rgba(255,255,255,0.06); flex-wrap:wrap;">
+      <div style="font-size:0.86rem;">
+        <strong style="color:var(--gold-bright);">@${escapeHtml(v.username)}</strong>
+        <span style="color:var(--text-muted); margin:0 6px;">→</span>
+        <span>${escapeHtml(v.catTitle)}</span>
+        <span style="color:var(--text-muted); margin:0 6px;">·</span>
+        <strong style="color:#fff;">${escapeHtml(v.nomName)}</strong>
+      </div>
+      <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-del-vote" data-id="${escapeHtml(v.id)}" style="color:var(--rose);">
+        🗑 Borrar voto
+      </button>
+    </div>
+  `).join('');
+
+  container.querySelectorAll('.btn-del-vote').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (!confirm('¿Borrar este voto? El usuario podrá volver a votar en esa categoría.')) return;
+      const res = await fetch(`/api/admin/votes/${encodeURIComponent(btn.dataset.id)}`, {
+        method: 'DELETE',
+        headers: adminHeaders()
+      });
+      if (res.ok) {
+        showToast('Voto eliminado. El usuario ya puede volver a votar.');
+        loadOverview();
+      } else {
+        showToast('Error eliminando voto', true);
       }
     });
   });
