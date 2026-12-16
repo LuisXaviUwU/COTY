@@ -54,7 +54,17 @@ const dataCache = {
 
 async function getCachedCategories({ includeInactive = false } = {}) {
     if (!dataCache.categories) {
-        dataCache.categories = await db.getCategories({ includeInactive: true });
+        try {
+            const dbCats = await db.getCategories({ includeInactive: true });
+            if (dbCats && dbCats.length > 0) {
+                dataCache.categories = dbCats;
+            } else {
+                return includeInactive ? seedCategories : seedCategories.filter(c => c.is_active !== false);
+            }
+        } catch (err) {
+            console.warn('⚠️ [Cache] No se pudo leer categorías de la BD (' + err.message + '). Usando respaldo local seed-categories.');
+            return includeInactive ? seedCategories : seedCategories.filter(c => c.is_active !== false);
+        }
     }
     if (includeInactive) return dataCache.categories;
     return dataCache.categories.filter(c => c.is_active !== false);
@@ -373,7 +383,13 @@ app.get('/api/categories', async (req, res) => {
         if (!needsResults) {
             return res.json({ categories });
         }
-        const votes = await getCachedVotes();
+        let votes = [];
+        try {
+            votes = await getCachedVotes();
+        } catch (err) {
+            console.warn('⚠️ [Cache] No se pudieron leer votos (' + err.message + ').');
+            return res.json({ categories });
+        }
         const withResults = computeResults(categories, votes);
         const filtered = withResults.map(cat => {
             if (appSettings.show_live_results || cat.winner_revealed) {
