@@ -35,7 +35,13 @@ function computeSyncHash() {
 function startLiveSync() {
   setInterval(async () => {
     try {
-      await Promise.all([loadConfig(), loadCategories()]);
+      const prevVersion = state.config?.data_version;
+      await loadConfig();
+      const nextVersion = state.config?.data_version;
+      if (nextVersion && prevVersion && nextVersion === prevVersion) {
+        return;
+      }
+      await loadCategories();
       const nextHash = computeSyncHash();
       if (nextHash !== state.lastSyncHash) {
         state.lastSyncHash = nextHash;
@@ -51,7 +57,7 @@ function startLiveSync() {
         }
       }
     } catch (_) {}
-  }, 20000);
+  }, 25000);
 }
 
 function checkUrlErrors() {
