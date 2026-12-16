@@ -601,6 +601,23 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
     }
 });
 
+app.get('/api/admin/ceremony-preview', requireAdmin, async (req, res) => {
+    try {
+        const [categories, votes] = await Promise.all([
+            getCachedCategories({ includeInactive: false }),
+            getCachedVotes()
+        ]);
+        const previewCategories = computeResults(categories, votes).map(cat => ({
+            ...cat,
+            winner_revealed: true
+        }));
+        res.json({ categories: previewCategories });
+    } catch (err) {
+        console.error('Error en /api/admin/ceremony-preview:', err);
+        res.status(500).json({ error: 'Error cargando ensayo privado.' });
+    }
+});
+
 app.post('/api/admin/settings', requireAdmin, async (req, res) => {
     try {
         const body = req.body || {};
