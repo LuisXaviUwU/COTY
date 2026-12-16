@@ -51,7 +51,7 @@ function startLiveSync() {
         }
       }
     } catch (_) {}
-  }, 8000);
+  }, 20000);
 }
 
 function checkUrlErrors() {

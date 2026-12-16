@@ -31,7 +31,7 @@ function startAutoRefresh() {
     if (chk && chk.checked && document.getElementById('admin-content').style.display !== 'none') {
       loadOverview(true);
     }
-  }, 5000);
+  }, 10000);
 }
 
 function bindAdminEvents() {
@@ -103,6 +103,44 @@ function bindAdminEvents() {
       loadOverview();
     } else {
       showToast('Error al sincronizar categorías', true);
+    }
+  });
+
+  document.getElementById('btn-export-backup').addEventListener('click', async () => {
+    const res = await fetch('/api/admin/export-backup', { headers: adminHeaders() });
+    if (!res.ok) {
+      showToast('Error exportando respaldo', true);
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `coty-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Respaldo descargado');
+  });
+
+  document.getElementById('input-import-backup').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const json = JSON.parse(text);
+      const res = await fetch('/api/admin/import-backup', {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(json)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error importando');
+      showToast(`Importados: ${data.imported.users} usuarios, ${data.imported.votes} votos`);
+      loadOverview();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      e.target.value = '';
     }
   });
 
