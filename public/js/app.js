@@ -931,6 +931,7 @@ function renderCanvasStudio() {
   document.getElementById('canvas-ctrl-nominee').style.display = state.canvasMode === 'nominee' ? 'flex' : 'none';
   document.getElementById('canvas-ctrl-ballot').style.display = state.canvasMode === 'ballot' ? 'flex' : 'none';
   document.getElementById('canvas-ctrl-winner').style.display = state.canvasMode === 'winner' ? 'flex' : 'none';
+  document.getElementById('canvas-ctrl-all-winners').style.display = state.canvasMode === 'all_winners' ? 'flex' : 'none';
 
   // Poblar selector táctil de nominados
   const nomPicker = document.getElementById('canvas-nominee-picker');
@@ -1050,6 +1051,20 @@ async function drawCurrentCanvas() {
       votes: winner?.votes,
       percent: winner?.percent,
       showStats: true,
+      eventTitle,
+      eventYear
+    });
+    return;
+  }
+
+  if (state.canvasMode === 'all_winners') {
+    const showAll = Boolean(state.config?.show_live_results || state.ceremonyPreview);
+    const visibleCategories = state.categories.map(cat => {
+      if (showAll || cat.winner_revealed) return cat;
+      return { ...cat, nominees: [] };
+    });
+    await window.COTYCanvas.renderAllWinnersCanvas(canvas, {
+      categories: visibleCategories,
       eventTitle,
       eventYear
     });

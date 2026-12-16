@@ -116,6 +116,18 @@ function bindAdminEvents() {
     }
   });
 
+  document.getElementById('btn-all-winners-png').addEventListener('click', async () => {
+    if (!overviewData) return;
+    const canvas = document.getElementById('admin-hidden-canvas');
+    await window.COTYCanvas.renderAllWinnersCanvas(canvas, {
+      categories: overviewData.categories || [],
+      eventTitle: overviewData.settings?.event_title || 'Capibara Of The Year',
+      eventYear: overviewData.settings?.event_year || '2026'
+    });
+    window.COTYCanvas.downloadCanvas(canvas, 'coty-2026-todos-los-ganadores.png');
+    showToast('PNG de todos los ganadores descargado');
+  });
+
   document.getElementById('btn-export-backup').addEventListener('click', async () => {
     const res = await fetch('/api/admin/export-backup', { headers: adminHeaders() });
     if (!res.ok) {
