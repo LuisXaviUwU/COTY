@@ -107,66 +107,84 @@
       </div>
     </section>
 
-    <!-- VISTA 2: GANADORES -->
-    <section id="view-winners" class="ballot-section" style="display: none;">
-      <div class="section-head">
-        <h2>GANADORES OFICIALES</h2>
-        <p>Resultados revelados en tiempo real durante la ceremonia.</p>
-      </div>
-      <div class="ballot-grid" id="winners-grid"></div>
-    </section>
+        <!-- VISTA 2: CEREMONIA DE GANADORES (Estilo TGA /winners) -->
+        <section id="view-winners" class="voting-layout" style="display: none;">
+          <aside class="category-rail" aria-label="Categorías de ganadores">
+            <div class="rail-header">
+              <span>CEREMONIA</span>
+              <span id="winners-rail-counter">0 / 0</span>
+            </div>
+            <div class="category-list" id="winners-cat-list"></div>
+          </aside>
 
-    <!-- VISTA 3: MI BOLETA -->
-    <section id="view-ballot" class="ballot-section" style="display: none;">
-      <div class="section-head">
-        <h2>TU BOLETA OFICIAL</h2>
-        <p>Revisa tus elecciones confirmadas o descarga tu tarjeta en Canvas.</p>
-      </div>
-      <div class="ballot-grid" id="ballot-grid"></div>
-    </section>
+          <div class="category-main">
+            <div id="winners-stage" class="category-stage">
+              <div class="loading-box">Cargando ceremonia de ganadores...</div>
+            </div>
 
-    <!-- VISTA 4: GENERADOR DE CANVAS -->
-    <section id="view-canvas" class="ballot-section" style="display: none;">
-      <div class="section-head">
-        <h2>GENERADOR DE CANVAS</h2>
-        <p>Descarga tu imagen oficial de participación por categoría o el póster del ganador cuando se anuncie.</p>
-      </div>
+            <div class="stage-nav" id="winners-stage-nav" style="display: none;">
+              <button type="button" id="btn-win-prev" class="tga-btn tga-btn-outline">← ANTERIOR</button>
+              <button type="button" id="btn-win-next" class="tga-btn tga-btn-gold">SIGUIENTE CATEGORÍA →</button>
+            </div>
+          </div>
+        </section>
 
-      <div class="canvas-studio">
-        <div class="canvas-controls-panel">
-          <div class="canvas-mode-tabs">
-            <button type="button" class="tga-btn tga-btn-gold canvas-mode-btn active" data-mode="nominee">PARTICIPACIÓN</button>
-            <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn" data-mode="ballot">MI BOLETA</button>
-            <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn" data-mode="winner">GANADORES</button>
+        <!-- VISTA 3: MI BOLETA -->
+        <section id="view-ballot" class="ballot-section" style="display: none;">
+          <div class="section-head">
+            <h2>TU BOLETA OFICIAL</h2>
+            <p>Revisa tus elecciones confirmadas o descarga tu tarjeta en Canvas.</p>
+          </div>
+          <div class="ballot-grid" id="ballot-grid"></div>
+        </section>
+
+        <!-- VISTA 4: GENERADOR DE CANVAS -->
+        <section id="view-canvas" class="ballot-section" style="display: none;">
+          <div class="section-head">
+            <h2>GENERADOR DE CANVAS</h2>
+            <p>Descarga tu imagen oficial de participación por categoría o el póster del ganador cuando se anuncie.</p>
           </div>
 
-          <div id="canvas-ctrl-nominee" class="canvas-ctrl-group">
-            <label class="field-label" for="input-canvas-search">SELECCIONA PARTICIPANTE / NOMINADO</label>
-            <input type="search" id="input-canvas-search" class="input-field" placeholder="Buscar por nombre...">
-            <div id="canvas-nominee-picker" class="canvas-picker-list"></div>
-            <p class="canvas-hint">Genera un póster mostrando todas las categorías en las que participa.</p>
-          </div>
+          <div class="canvas-studio">
+            <div class="canvas-controls-panel">
+              <div class="canvas-mode-tabs">
+                <button type="button" class="tga-btn tga-btn-gold canvas-mode-btn active"
+                  data-mode="nominee">PARTICIPACIÓN</button>
+                <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn" data-mode="ballot">MI
+                  BOLETA</button>
+                <button type="button" class="tga-btn tga-btn-outline canvas-mode-btn"
+                  data-mode="winner">GANADORES</button>
+              </div>
 
-          <div id="canvas-ctrl-ballot" class="canvas-ctrl-group" style="display: none;">
-            <p class="canvas-hint">Genera una imagen con tu cuenta de Twitch y tu elección en cada categoría.</p>
-          </div>
+              <div id="canvas-ctrl-nominee" class="canvas-ctrl-group">
+                <label class="field-label" for="input-canvas-search">SELECCIONA PARTICIPANTE / NOMINADO</label>
+                <input type="search" id="input-canvas-search" class="input-field" placeholder="Buscar por nombre...">
+                <div id="canvas-nominee-picker" class="canvas-picker-list"></div>
+                <p class="canvas-hint">Genera un póster mostrando todas las categorías en las que participa.</p>
+              </div>
 
-          <div id="canvas-ctrl-winner" class="canvas-ctrl-group" style="display: none;">
-            <label class="field-label">SELECCIONA CATEGORÍA REVELADA</label>
-            <div id="canvas-winner-picker" class="canvas-picker-list"></div>
-            <p class="canvas-hint" id="canvas-winner-hint">Solo aparecen categorías cuyo ganador ya fue anunciado en la ceremonia.</p>
-          </div>
+              <div id="canvas-ctrl-ballot" class="canvas-ctrl-group" style="display: none;">
+                <p class="canvas-hint">Genera una imagen con tu cuenta de Twitch y tu elección en cada categoría.</p>
+              </div>
 
-          <div class="canvas-actions-row">
-            <button type="button" id="btn-download-canvas" class="tga-btn tga-btn-gold tga-btn-full">DESCARGAR PNG</button>
-          </div>
-        </div>
+              <div id="canvas-ctrl-winner" class="canvas-ctrl-group" style="display: none;">
+                <label class="field-label">SELECCIONA CATEGORÍA REVELADA</label>
+                <div id="canvas-winner-picker" class="canvas-picker-list"></div>
+                <p class="canvas-hint" id="canvas-winner-hint">Solo aparecen categorías cuyo ganador ya fue anunciado en
+                  la ceremonia.</p>
+              </div>
 
-        <div class="canvas-preview-panel">
-          <canvas id="coty-canvas-preview" class="canvas-preview-el"></canvas>
-        </div>
-      </div>
-    </section>
+              <div class="canvas-actions-row">
+                <button type="button" id="btn-download-canvas" class="tga-btn tga-btn-gold tga-btn-full">DESCARGAR
+                  PNG</button>
+              </div>
+            </div>
+
+            <div class="canvas-preview-panel">
+              <canvas id="coty-canvas-preview" class="canvas-preview-el"></canvas>
+            </div>
+          </div>
+        </section>
   </main>
 
   <!-- Toast Notifications -->
@@ -180,7 +198,8 @@
       <h2>¿CONFIRMAR TU VOTO?</h2>
       <div class="confirm-nominee-box" id="confirm-nominee-box"></div>
       <div class="confirm-warning">
-        ⚠️ <strong>Esta elección es definitiva.</strong> Una vez confirmado tu voto, no podrás cambiarlo en esta categoría.
+        ⚠️ <strong>Esta elección es definitiva.</strong> Una vez confirmado tu voto, no podrás cambiarlo en esta
+        categoría.
       </div>
       <div class="confirm-actions">
         <button type="button" class="tga-btn tga-btn-outline" id="btn-cancel-vote">CANCELAR</button>
@@ -228,6 +247,7 @@
   </footer>
 
   <script src="/js/canvas-cards.js"></script>
+  <script src="/js/presenter.js"></script>
   <script src="/js/app.js"></script>
 </body>
 
