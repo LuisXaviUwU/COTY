@@ -1014,6 +1014,467 @@ html, body {
     max-height: 460px;
   }
 }
+
+/* ─── Presentador Capibara Animado (Broadcast Gala Modal) ─────────────────── */
+.presenter-modal-backdrop {
+  z-index: 130;
+  background: rgba(2, 2, 4, 0.88);
+  backdrop-filter: blur(12px);
+}
+.presenter-modal-card {
+  position: relative;
+  overflow: hidden;
+  max-width: 540px;
+  padding: 24px 28px 26px;
+  background: linear-gradient(180deg, #0d0d14 0%, #060609 100%);
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.95), 0 0 55px -12px rgba(232, 199, 130, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: center;
+}
+.presenter-modal-card.is-drum-flash {
+  animation: drum-border-flash 0.25s ease-in-out infinite alternate;
+}
+@keyframes drum-border-flash {
+  0% { box-shadow: 0 28px 90px rgba(0,0,0,0.95), 0 0 35px -5px rgba(232,199,130,0.35); }
+  100% { box-shadow: 0 28px 90px rgba(0,0,0,0.95), 0 0 70px 0px rgba(232,199,130,0.75); }
+}
+
+.pres-spotlight {
+  position: absolute;
+  top: -80px;
+  width: 240px;
+  height: 360px;
+  pointer-events: none;
+  background: radial-gradient(ellipse at top, rgba(232, 199, 130, 0.16), transparent 70%);
+  z-index: 0;
+}
+.pres-spot-left { left: -40px; transform: rotate(18deg); }
+.pres-spot-right { right: -40px; transform: rotate(-18deg); }
+
+.pres-confetti-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.presenter-broadcast-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 28px;
+  gap: 10px;
+}
+.pres-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #fecdd3;
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  padding: 3px 10px;
+}
+.pres-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rose);
+  animation: live-blink 1s ease-in-out infinite alternate;
+}
+@keyframes live-blink {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+.pres-step-badge {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--gold-bright);
+}
+
+.presenter-modal-header,
+.presenter-center-stage,
+.presenter-winner-spot,
+.presenter-controls {
+  position: relative;
+  z-index: 2;
+}
+
+.presenter-cat {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+  line-height: 1.05;
+}
+
+.presenter-center-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.presenter-avatar-wrap {
+  position: relative;
+  width: 126px;
+  height: 126px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.presenter-avatar {
+  position: relative;
+  z-index: 2;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  border: 3px solid var(--gold-bright);
+  box-shadow: 0 0 28px rgba(232, 199, 130, 0.28);
+}
+.pres-mic-badge {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #0b0b0f;
+  border: 1.5px solid var(--gold-bright);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+}
+.pres-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--gold-bright);
+  opacity: 0;
+  pointer-events: none;
+}
+.presenter-avatar-wrap.is-speaking .presenter-avatar {
+  animation: capi-talk 0.48s ease-in-out infinite alternate;
+}
+.presenter-avatar-wrap.is-drumroll .presenter-avatar {
+  animation: capi-drum 0.12s ease-in-out infinite alternate;
+}
+.presenter-avatar-wrap.is-speaking .ring-1 {
+  animation: capi-pulse 1.4s ease-out infinite;
+}
+.presenter-avatar-wrap.is-speaking .ring-2 {
+  animation: capi-pulse 1.4s ease-out 0.7s infinite;
+}
+@keyframes capi-talk {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(-6px) scale(1.05) rotate(-2.5deg); }
+}
+@keyframes capi-drum {
+  0% { transform: translateX(-4px) rotate(-4deg) scale(1.04); }
+  100% { transform: translateX(4px) rotate(4deg) scale(1.07); }
+}
+@keyframes capi-pulse {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+.pres-eq-wide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+}
+.pres-eq-wide i {
+  display: block;
+  width: 3.5px;
+  height: 4px;
+  background: var(--gold-bright);
+  font-style: normal;
+  opacity: 0.45;
+}
+.pres-eq-wide.is-speaking i { opacity: 1; }
+.pres-eq-wide.is-speaking i:nth-child(odd) { animation: eq-wide 0.42s ease-in-out infinite alternate; }
+.pres-eq-wide.is-speaking i:nth-child(even) { animation: eq-wide 0.55s ease-in-out 0.18s infinite alternate; }
+.pres-eq-wide.is-speaking i:nth-child(3n) { animation: eq-wide 0.36s ease-in-out 0.28s infinite alternate; }
+@keyframes eq-wide {
+  0% { height: 4px; }
+  100% { height: 22px; }
+}
+
+.presenter-subtitle-box {
+  width: 100%;
+  background: rgba(16, 16, 22, 0.92);
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--gold-bright);
+  padding: 12px 16px;
+  text-align: left;
+  min-height: 74px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.pres-sub-speaker {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+.presenter-speech-text {
+  font-size: 0.96rem;
+  font-weight: 500;
+  color: #ffffff;
+  line-height: 1.4;
+}
+
+.presenter-winner-spot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  background: linear-gradient(90deg, rgba(201, 164, 92, 0.22), rgba(201, 164, 92, 0.08));
+  border: 1.5px solid var(--gold-bright);
+  text-align: left;
+  animation: winner-pop 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes winner-pop {
+  0% { transform: scale(0.88) translateY(8px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+.pres-winner-img {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--gold-bright);
+  flex-shrink: 0;
+}
+.pres-winner-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pres-winner-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--gold-bright);
+}
+.pres-winner-meta strong {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.presenter-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* ─── Ceremonia de Ganadores & Top 3 Podio ─────────────────────────────────── */
+.ceremony-mystery-box {
+  text-align: center;
+  padding: 46px 24px;
+  border: 1px dashed var(--gold);
+  background: radial-gradient(circle at center, rgba(201, 164, 92, 0.1), transparent 70%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.ceremony-mystery-icon {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 2px solid var(--gold-bright);
+  overflow: hidden;
+  background: #fff;
+}
+.ceremony-mystery-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ceremony-mystery-box h3 {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  letter-spacing: 0.06em;
+  color: var(--gold-bright);
+}
+.ceremony-mystery-box p {
+  max-width: 460px;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+
+.winner-showcase-card {
+  display: grid;
+  grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
+  gap: 24px;
+  padding: 22px;
+  background: linear-gradient(135deg, rgba(201, 164, 92, 0.16) 0%, var(--bg-card) 65%);
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 20px 50px -15px rgba(232, 199, 130, 0.28);
+  margin-bottom: 28px;
+  align-items: center;
+}
+.winner-showcase-card.is-video-win {
+  grid-template-columns: minmax(280px, 440px) minmax(0, 1fr);
+}
+.winner-showcase-media {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: #07070b;
+  border: 1px solid var(--gold);
+  overflow: hidden;
+}
+.winner-showcase-card.is-video-win .winner-showcase-media {
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+.winner-showcase-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+.winner-showcase-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.winner-showcase-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.winner-showcase-crown {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--gold-bright);
+}
+.winner-showcase-name {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+  font-weight: 800;
+  line-height: 1.02;
+  color: #fff;
+  word-break: break-word;
+}
+.winner-showcase-sub {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+}
+.winner-showcase-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.88rem;
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+.winner-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.top3-section {
+  border-top: 1px solid var(--line-subtle);
+  padding-top: 22px;
+}
+.top3-heading {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-bright);
+  margin-bottom: 14px;
+}
+.top3-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+.top3-card {
+  background: var(--bg-card);
+  border: 1px solid var(--line-subtle);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.top3-card.rank-1 { border-color: var(--gold-bright); background: rgba(201, 164, 92, 0.08); }
+.top3-rank {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 800;
+  width: 30px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.top3-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 1px solid var(--line-strong);
+  flex-shrink: 0;
+}
+.top3-meta {
+  flex: 1;
+  min-width: 0;
+}
+.top3-name {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.top3-votes {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin: 2px 0 5px;
+}
+
+@media (max-width: 780px) {
+  .winner-showcase-card,
+  .winner-showcase-card.is-video-win {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+}
 @media (max-width: 480px) {
   .main-nav {
     overflow-x: auto;
