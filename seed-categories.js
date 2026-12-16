@@ -357,7 +357,7 @@ module.exports = [
     },
     {
         id: 'mejor-mod-del-ano',
-        title: 'Mejor Mod del Año (Activo)',
+        title: 'Moderador del Año',
         subtitle: 'Reconocimiento a quien mantuvo el orden, el ambiente y el chat al 100%.',
         icon: '🛡️',
         sort_order: 7,

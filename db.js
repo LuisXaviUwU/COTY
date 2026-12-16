@@ -430,6 +430,15 @@ async function getAllVotes() {
     return sqliteDb.prepare('SELECT * FROM votes').all();
 }
 
+async function deleteVote(voteId) {
+    const id = String(voteId);
+    if (mode === 'firestore') {
+        await firestoreDb.collection('coty_votes').doc(id).delete();
+        return;
+    }
+    sqliteDb.prepare('DELETE FROM votes WHERE id = ?').run(id);
+}
+
 // ─── Configuración Global (app_settings) ─────────────────────────────────────
 
 async function getAppSettings() {
@@ -538,6 +547,7 @@ module.exports = {
     castVote,
     getUserVotes,
     getAllVotes,
+    deleteVote,
     getAppSettings,
     saveAppSettings,
     exportAllData,

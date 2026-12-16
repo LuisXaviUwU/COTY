@@ -549,7 +549,8 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
                 total_votes: votes.length,
                 total_categories: categories.length
             },
-            categories: computeResults(categories, votes)
+            categories: computeResults(categories, votes),
+            votes
         });
     } catch (err) {
         console.error('Error en /api/admin/overview:', err);
@@ -656,6 +657,21 @@ app.delete('/api/admin/categories/:id', requireAdmin, async (req, res) => {
     } catch (err) {
         console.error('Error en DELETE /api/admin/categories:', err);
         res.status(500).json({ error: 'Error eliminando categoría.' });
+    }
+});
+
+app.delete('/api/admin/votes/:id', requireAdmin, async (req, res) => {
+    try {
+        const voteId = req.params.id;
+        await db.deleteVote(voteId);
+        if (dataCache.votes) {
+            dataCache.votes = dataCache.votes.filter(v => v.id !== voteId);
+        }
+        dataCache.dataVersion++;
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Error en DELETE /api/admin/votes:', err);
+        res.status(500).json({ error: 'Error eliminando voto.' });
     }
 });
 
