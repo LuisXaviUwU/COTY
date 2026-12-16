@@ -815,7 +815,47 @@ async function warmupCache() {
             }
             dataCache.categories = [...seedCategories];
         } else {
-            dataCache.categories = existingCats;
+            // Sincronizar nombres/títulos de seed-categories.js sin tocar votos ni estados
+            const seedMap = new Map(seedCategories.map(s => [s.id, s]));
+            const synced = [];
+            for (const existing of existingCats) {
+                const seedCat = seedMap.get(existing.id);
+                if (!seedCat) {
+                    synced.push(existing);
+                    continue;
+                }
+                const seedNomMap = new Map((seedCat.nominees || []).map(n => [n.id, n]));
+                let changed = existing.title !== seedCat.title
+                    || existing.subtitle !== seedCat.subtitle
+                    || existing.icon !== seedCat.icon
+                    || Number(existing.sort_order) !== Number(seedCat.sort_order);
+
+                const updatedNominees = (existing.nominees || []).map(nom => {
+                    const sNom = seedNomMap.get(nom.id);
+                    if (!sNom) return nom;
+                    if (nom.name !== sNom.name || (nom.author || '') !== (sNom.author || '') || (nom.image_url || '') !== (sNom.image_url || '')) {
+                        changed = true;
+                        return { ...nom, name: sNom.name, author: sNom.author || '', image_url: sNom.image_url || nom.image_url };
+                    }
+                    return nom;
+                });
+
+                if (changed) {
+                    const updatedCat = await db.saveCategory({
+                        ...existing,
+                        title: seedCat.title,
+                        subtitle: seedCat.subtitle,
+                        icon: seedCat.icon,
+                        sort_order: seedCat.sort_order,
+                        nominees: updatedNominees
+                    });
+                    synced.push(updatedCat);
+                    console.log(`🔄 [Sync] Categoría actualizada sin perder votos: ${updatedCat.id} -> ${updatedCat.title}`);
+                } else {
+                    synced.push(existing);
+                }
+            }
+            dataCache.categories = synced;
         }
         dataCache.dataVersion++;
     } catch (err) {
