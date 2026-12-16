@@ -242,6 +242,30 @@ html, body {
   padding: 36px 28px 80px;
 }
 
+.rehearsal-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 24px;
+  background: rgba(145, 70, 255, 0.14);
+  border: 1px solid rgba(145, 70, 255, 0.55);
+  border-left: 4px solid var(--twitch);
+}
+.rehearsal-banner strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  letter-spacing: 0.1em;
+  color: #e9d5ff;
+}
+.rehearsal-banner span {
+  font-size: 0.85rem;
+  color: #f3e8ff;
+}
+
 .maintenance-banner {
   display: flex;
   align-items: flex-start;
