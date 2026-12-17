@@ -596,6 +596,49 @@ html, body {
   aspect-ratio: 16 / 9;
   background: #000;
 }
+.nominee-media.is-artwork {
+  aspect-ratio: 4 / 5;
+  background: #07070b;
+  padding: 6px;
+}
+.nominee-media.is-artwork img {
+  object-fit: contain;
+  object-position: center center;
+  cursor: zoom-in;
+}
+.artwork-zoom-hint {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  z-index: 2;
+  background: rgba(5, 5, 7, 0.78);
+  border: 1px solid var(--line-strong);
+  color: var(--gold-bright);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+.winner-showcase-media.is-artwork-win {
+  aspect-ratio: 4 / 5;
+  background: #07070b;
+}
+.winner-showcase-media.is-artwork-win img {
+  object-fit: contain;
+  object-position: center center;
+}
+.lightbox-backdrop {
+  z-index: 150;
+  background: rgba(2, 2, 4, 0.92);
+}
+.lightbox-img {
+  max-width: 92vw;
+  max-height: 88vh;
+  object-fit: contain;
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.95);
+}
 .nominee-media video {
   width: 100%;
   height: 100%;
