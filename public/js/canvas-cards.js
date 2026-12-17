@@ -314,12 +314,11 @@ window.COTYCanvas = (function () {
     ctx.font = '800 38px "Cinzel", serif';
     ctx.fillText(String(user?.display_name || user?.username || 'INVITADO').toUpperCase(), 202, 282, w - 260);
 
-    const startY = 345;
+    const list = (categories || []).slice(0, 8);
+    const startY = 340;
     const boxW = w - 128;
-    const boxH = 110;
-    const gap = 14;
-
-    const list = (categories || []).slice(0, 7);
+    const boxH = list.length > 7 ? 98 : 110;
+    const gap = list.length > 7 ? 11 : 14;
     list.forEach((cat, idx) => {
       const y = startY + idx * (boxH + gap);
       const nomId = votes?.[cat.id];
@@ -498,10 +497,11 @@ window.COTYCanvas = (function () {
     ctx.font = '800 28px "Montserrat", sans-serif';
     ctx.fillText(`GANADORES OFICIALES  ·  EDICIÓN ${eventYear || '2026'}`, 70, 166);
 
-    const list = (categories || []).slice(0, 7);
-    const startY = 204;
-    const rowH = 136;
-    const gap = 16;
+    const list = (categories || []).slice(0, 8);
+    const startY = 198;
+    const availH = h - startY - 82;
+    const gap = list.length > 7 ? 12 : 16;
+    const rowH = Math.min(136, Math.floor((availH - gap * (list.length - 1)) / Math.max(1, list.length)));
 
     const pillW = 190;
     const barX = 64 + pillW + 18;

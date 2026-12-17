@@ -66,6 +66,11 @@ window.COTYPresenter = (function () {
       mode: 'name',
       intro1: 'Continuando con la siguiente categoría llamada: ¡Mejor Oportunista de Blerp!'
     },
+    'mejor-artista': {
+      folder: 'artista',
+      mode: 'name',
+      intro1: 'Continuando con la siguiente categoría llamada: ¡Mejor Artista!'
+    },
     'mejor-mod-del-ano': {
       folder: 'mod',
       mode: 'name',

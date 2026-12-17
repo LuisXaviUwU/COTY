@@ -164,6 +164,15 @@ function bindEvents() {
     }
   });
 
+  document.getElementById('btn-close-lightbox').addEventListener('click', () => {
+    document.getElementById('artwork-lightbox').style.display = 'none';
+  });
+  document.getElementById('artwork-lightbox').addEventListener('click', (e) => {
+    if (e.target.id === 'artwork-lightbox') {
+      document.getElementById('artwork-lightbox').style.display = 'none';
+    }
+  });
+
   document.getElementById('btn-close-modal').addEventListener('click', closeAuthModal);
   document.getElementById('auth-modal').addEventListener('click', (e) => {
     if (e.target.id === 'auth-modal') closeAuthModal();
@@ -485,19 +494,21 @@ function renderVotingStage() {
     const isSelected = selectedNomineeId === nom.id;
     const isWinner = showResults && topVotes > 0 && nom.votes === topVotes;
     const hasVideo = Boolean(nom.video_url);
+    const hasArtwork = Boolean(nom.artwork_url);
+    const displayImg = nom.artwork_url || nom.image_url;
     const mediaHtml = hasVideo
       ? `<video src="${escapeHtml(nom.video_url)}" controls preload="metadata" playsinline></video>`
-      : nom.image_url
-        ? `<img src="${escapeHtml(nom.image_url)}" alt="${escapeHtml(nom.name)}">`
+      : displayImg
+        ? `<img src="${escapeHtml(displayImg)}" alt="${escapeHtml(nom.name)}" ${hasArtwork ? `class="artwork-zoomable" data-full="${escapeHtml(displayImg)}"` : ''}>`
         : `<div class="nominee-placeholder">${escapeHtml(cat.icon || '🏆')}</div>`;
 
-    const authorHtml = hasVideo && nom.author
+    const authorHtml = (hasVideo || hasArtwork) && (nom.author || nom.image_url)
       ? `
         <div class="clip-author-row">
-          ${nom.image_url ? `<img src="${escapeHtml(nom.image_url)}" alt="${escapeHtml(nom.author)}" class="clip-author-avatar">` : ''}
+          ${nom.image_url ? `<img src="${escapeHtml(nom.image_url)}" alt="${escapeHtml(nom.author || nom.name)}" class="clip-author-avatar">` : ''}
           <div class="clip-author-meta">
-            <span class="clip-author-label">Autor del clip</span>
-            <span class="clip-author-name">${escapeHtml(nom.author)}</span>
+            <span class="clip-author-label">${hasVideo ? 'Autor del clip' : 'Artista'}</span>
+            <span class="clip-author-name">${escapeHtml(nom.author || nom.name)}</span>
           </div>
         </div>
       `
@@ -537,13 +548,14 @@ function renderVotingStage() {
 
     return `
       <article class="nominee-card ${isSelected ? 'selected' : ''} ${isWinner ? 'is-winner' : ''} ${hasVideo ? 'is-video' : ''}">
-        <div class="nominee-media ${hasVideo ? 'is-video' : ''}">
+        <div class="nominee-media ${hasVideo ? 'is-video' : ''} ${hasArtwork ? 'is-artwork' : ''}">
           ${mediaHtml}
+          ${hasArtwork ? '<span class="artwork-zoom-hint">🔍 VER</span>' : ''}
           ${isWinner ? '<span class="winner-badge">👑 Ganador</span>' : ''}
           ${isSelected ? '<span class="voted-badge">Tu voto</span>' : ''}
         </div>
         <div class="nominee-body">
-          <h3 class="nominee-name">${escapeHtml(nom.name)}</h3>
+          ${hasArtwork ? '' : `<h3 class="nominee-name">${escapeHtml(nom.name)}</h3>`}
           ${authorHtml}
           ${subtitleHtml}
           ${resultBarHtml}
@@ -645,6 +657,13 @@ function renderVotingStage() {
   const presentBannerBtn = document.getElementById('btn-banner-present');
   if (presentBannerBtn) presentBannerBtn.addEventListener('click', triggerPresentation);
 
+  stageEl.querySelectorAll('.artwork-zoomable').forEach(img => {
+    img.addEventListener('click', () => {
+      document.getElementById('lightbox-img').src = img.dataset.full;
+      document.getElementById('artwork-lightbox').style.display = 'grid';
+    });
+  });
+
   stageEl.querySelectorAll('.btn-vote').forEach(btn => {
     btn.addEventListener('click', () => requestVoteConfirmation(btn.dataset.cat, btn.dataset.nom));
   });
@@ -745,9 +764,11 @@ function renderWinners() {
     `;
   } else {
     const isVideoWin = Boolean(winner.video_url);
+    const isArtworkWin = Boolean(winner.artwork_url);
+    const winDisplayImg = winner.artwork_url || winner.image_url || '/img/coty-logo.jpg';
     const mediaHtml = isVideoWin
       ? `<video src="${escapeHtml(winner.video_url)}" controls preload="metadata" playsinline></video>`
-      : `<img src="${escapeHtml(winner.image_url || '/img/coty-logo.jpg')}" alt="${escapeHtml(winner.name)}">`;
+      : `<img src="${escapeHtml(winDisplayImg)}" alt="${escapeHtml(winner.name)}">`;
 
     const displayName = winner.author ? winner.author : winner.name;
     const subInfo = winner.author && winner.name !== winner.author
@@ -775,7 +796,7 @@ function renderWinners() {
 
     bodyHtml = `
       <div class="winner-showcase-card ${isVideoWin ? 'is-video-win' : ''}">
-        <div class="winner-showcase-media">${mediaHtml}</div>
+        <div class="winner-showcase-media ${isArtworkWin ? 'is-artwork-win' : ''}">${mediaHtml}</div>
         <div class="winner-showcase-info">
           <div class="winner-showcase-crown">👑 GANADOR OFICIAL · COTY 2026</div>
           <h3 class="winner-showcase-name">${escapeHtml(displayName)}</h3>
