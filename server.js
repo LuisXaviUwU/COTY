@@ -852,6 +852,14 @@ async function warmupCache() {
                     return nom;
                 });
 
+                const existingNomIds = new Set(updatedNominees.map(n => n.id));
+                for (const sNom of (seedCat.nominees || [])) {
+                    if (!existingNomIds.has(sNom.id)) {
+                        updatedNominees.push(sNom);
+                        changed = true;
+                    }
+                }
+
                 if (changed) {
                     const updatedCat = await db.saveCategory({
                         ...existing,

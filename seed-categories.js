@@ -241,7 +241,7 @@ module.exports = [
         nominees: [
             {
                 id: 'fail-capibartofusi-3',
-                name: 'Fail #1',
+                name: 'Fail #1 — quericopito',
                 author: 'CapiBartoFusi',
                 subtitle: '',
                 image_url: '/img/mods/barto.png',
@@ -250,7 +250,7 @@ module.exports = [
             },
             {
                 id: 'fail-capibartofusi-4',
-                name: 'Fail #2',
+                name: 'Fail #2 — chi?',
                 author: 'CapiBartoFusi',
                 subtitle: '',
                 image_url: '/img/mods/barto.png',
@@ -259,7 +259,7 @@ module.exports = [
             },
             {
                 id: 'fail-capiluisxavi-2',
-                name: 'Fail #3',
+                name: 'Fail #3 — se cae el pastel',
                 author: 'CapiLuisXaviHDX',
                 subtitle: '',
                 image_url: '/img/mods/xavi.jpeg',
@@ -268,7 +268,7 @@ module.exports = [
             },
             {
                 id: 'fail-capiluisxavi-3',
-                name: 'Fail #4',
+                name: 'Fail #4 — me dieron por detras',
                 author: 'CapiLuisXaviHDX',
                 subtitle: '',
                 image_url: '/img/mods/xavi.jpeg',
@@ -277,7 +277,7 @@ module.exports = [
             },
             {
                 id: 'fail-capiluisxavi-4',
-                name: 'Fail #5',
+                name: 'Fail #5 — ataque polilla',
                 author: 'CapiLuisXaviHDX',
                 subtitle: '',
                 image_url: '/img/mods/xavi.jpeg',
@@ -286,7 +286,7 @@ module.exports = [
             },
             {
                 id: 'fail-capi-tato123',
-                name: 'Fail #6',
+                name: 'Fail #6 — bang',
                 author: 'capi_tato123',
                 subtitle: '',
                 image_url: '/img/capi_tato123.jpeg',
@@ -295,7 +295,7 @@ module.exports = [
             },
             {
                 id: 'fail-soycapi-ian',
-                name: 'Fail #7',
+                name: 'Fail #7 — stream caido',
                 author: 'Soycapi_ian',
                 subtitle: '',
                 image_url: '/img/mods/ian.jpeg',
@@ -304,7 +304,7 @@ module.exports = [
             },
             {
                 id: 'fail-tolmenta-zuki-2',
-                name: 'Fail #8',
+                name: 'Fail #8 — yogurt caido',
                 author: 'tolmenta_zuki',
                 subtitle: '',
                 image_url: '/img/tolmenta.png',
@@ -313,7 +313,7 @@ module.exports = [
             },
             {
                 id: 'fail-capiluisxavi-5',
-                name: 'Fail #9',
+                name: 'Fail #9 — ataque polilla x2',
                 author: 'CapiLuisXaviHDX',
                 subtitle: '',
                 image_url: '/img/mods/xavi.jpeg',
@@ -322,7 +322,7 @@ module.exports = [
             },
             {
                 id: 'fail-derekcillo2712',
-                name: 'Fail #10',
+                name: 'Fail #10 — hablando con micro desconectado',
                 author: 'derekcillo2712',
                 subtitle: '',
                 image_url: '/img/derekcillo2712.jpeg',
@@ -397,6 +397,15 @@ module.exports = [
                 subtitle: '',
                 image_url: '/img/mishi.png',
                 artwork_url: '/img/dibujo/CapiHoonMishi.png',
+                clip_url: ''
+            },
+            {
+                id: 'art-capihoonjorgito',
+                name: 'CapiHoonJorgito',
+                author: 'CapiHoonJorgito',
+                subtitle: '',
+                image_url: '/img/mods/jorgito.jpeg',
+                artwork_url: '/img/dibujo/capihoonjorgito.png',
                 clip_url: ''
             }
         ]
