@@ -952,6 +952,7 @@ function renderCanvasStudio() {
   document.getElementById('canvas-ctrl-nominee').style.display = state.canvasMode === 'nominee' ? 'flex' : 'none';
   document.getElementById('canvas-ctrl-ballot').style.display = state.canvasMode === 'ballot' ? 'flex' : 'none';
   document.getElementById('canvas-ctrl-winner').style.display = state.canvasMode === 'winner' ? 'flex' : 'none';
+  document.getElementById('canvas-ctrl-chart').style.display = state.canvasMode === 'chart' ? 'flex' : 'none';
   document.getElementById('canvas-ctrl-all-winners').style.display = state.canvasMode === 'all_winners' ? 'flex' : 'none';
 
   // Poblar selector táctil de nominados
@@ -1017,6 +1018,31 @@ function renderCanvasStudio() {
     });
   });
 
+  // Poblar selector táctil de gráfica por categoría
+  const chartPicker = document.getElementById('canvas-chart-picker');
+  if (!state.selectedCanvasChartCat || !revealedCats.some(c => c.id === state.selectedCanvasChartCat)) {
+    state.selectedCanvasChartCat = revealedCats[0]?.id || '';
+  }
+
+  chartPicker.innerHTML = revealedCats.length
+    ? revealedCats.map(c => {
+        const active = c.id === state.selectedCanvasChartCat;
+        return `
+          <button type="button" class="canvas-pick-item ${active ? 'active' : ''}" data-cat-id="${escapeHtml(c.id)}">
+            <span class="canvas-pick-name">📊 ${escapeHtml(c.title)}</span>
+          </button>
+        `;
+      }).join('')
+    : '<p class="canvas-hint">Disponible cuando se revelen los resultados.</p>';
+
+  chartPicker.querySelectorAll('.canvas-pick-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.selectedCanvasChartCat = btn.dataset.catId;
+      chartPicker.querySelectorAll('.canvas-pick-item').forEach(b => b.classList.toggle('active', b === btn));
+      drawCurrentCanvas();
+    });
+  });
+
   drawCurrentCanvas();
 }
 
@@ -1072,6 +1098,27 @@ async function drawCurrentCanvas() {
       votes: winner?.votes,
       percent: winner?.percent,
       showStats: true,
+      eventTitle,
+      eventYear
+    });
+    return;
+  }
+
+  if (state.canvasMode === 'chart') {
+    const cat = state.categories.find(c => c.id === state.selectedCanvasChartCat);
+    if (!cat) {
+      await window.COTYCanvas.renderWinnerCanvas(canvas, {
+        categoryTitle: 'GRÁFICA POR REVELAR',
+        winnerName: 'ESPERANDO RESULTADOS',
+        winnerImage: '/img/coty-logo.jpg',
+        showStats: false,
+        eventTitle,
+        eventYear
+      });
+      return;
+    }
+    await window.COTYCanvas.renderCategoryChartCanvas(canvas, {
+      category: cat,
       eventTitle,
       eventYear
     });

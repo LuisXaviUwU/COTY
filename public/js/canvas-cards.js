@@ -582,27 +582,202 @@ window.COTYCanvas = (function () {
       // Textos profesionales dentro de la barra (sin emojis)
       ctx.textAlign = 'left';
       ctx.fillStyle = theme.accent;
-      ctx.font = '700 17px "Montserrat", sans-serif';
-      ctx.fillText(String(cat.title || '').toUpperCase(), barX + 26, y + 38, barW - 250);
+      ctx.font = '700 16px "Montserrat", sans-serif';
+      ctx.fillText(String(cat.title || '').toUpperCase(), barX + 26, y + Math.round(rowH * 0.28), barW - 250);
 
       const winLabel = winner
-        ? (winner.author ? `${winner.author} (${winner.name})` : winner.name)
+        ? (winner.author ? winner.author : winner.name)
         : 'POR REVELAR';
 
       ctx.save();
       ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
       ctx.shadowBlur = 10;
       ctx.fillStyle = winner ? '#ffffff' : '#71717a';
-      ctx.font = '800 34px "Cinzel", serif';
-      ctx.fillText(winLabel.toUpperCase(), barX + 26, y + 84, barW - 255);
+      ctx.font = '800 32px "Cinzel", serif';
+      ctx.fillText(winLabel.toUpperCase(), barX + 26, y + Math.round(rowH * 0.63), barW - 255);
       ctx.restore();
 
       if (winner) {
-        drawVectorCrown(ctx, barX + 36, y + 111, 16, '#fae5a8');
+        const statsY = y + Math.round(rowH * 0.86);
+        drawVectorCrown(ctx, barX + 35, statsY - 6, 15, '#fae5a8');
         ctx.fillStyle = '#f4f4f5';
-        ctx.font = '700 16px "Montserrat", sans-serif';
-        ctx.fillText(`${winner.votes || 0} VOTOS  ·  ${winner.percent || 0}%`, barX + 56, y + 117);
+        ctx.font = '700 15px "Montserrat", sans-serif';
+        ctx.fillText(`${winner.votes || 0} VOTOS  ·  ${winner.percent || 0}%`, barX + 54, statsY);
       }
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#a1a1aa';
+    ctx.font = '600 17px "Montserrat", sans-serif';
+    ctx.fillText('CAPIBARA OF THE YEAR 2026 · COMUNIDAD YOCAPI_PR', w / 2, h - 50);
+  }
+
+  /**
+   * Canvas 4: Gráfica de Todos los Nominados por Categoría (Top 3 marcado) — 1080 x 1350
+   */
+  async function renderCategoryChartCanvas(canvas, { category, eventTitle, eventYear }) {
+    await ensureFonts();
+    const w = 1080;
+    const h = 1350;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    drawStageBackground(ctx, w, h, 'rgba(139, 92, 246, 0.22)');
+
+    // Encabezado con píldora dorada estilo GOTY
+    const logo = await loadImageSafe('/img/coty-logo.jpg');
+    drawCircularImage(ctx, logo, w - 122, 114, 54, '#f6dfa4', '#ffffff', 4);
+
+    const pillGrad = ctx.createLinearGradient(64, 56, 780, 126);
+    pillGrad.addColorStop(0, '#fae5a8');
+    pillGrad.addColorStop(0.5, '#e8c782');
+    pillGrad.addColorStop(1, '#c99438');
+    roundRectPath(ctx, 64, 56, 710, 68, 34);
+    ctx.fillStyle = pillGrad;
+    ctx.fill();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#07070d';
+    ctx.font = '900 34px "Cinzel", serif';
+    ctx.fillText(String(category?.title || 'CATEGORÍA').toUpperCase(), 96, 102, 650);
+
+    const totalVotes = category?.total_votes ?? (category?.nominees || []).reduce((s, n) => s + (n.votes || 0), 0);
+    ctx.fillStyle = '#f6dfa4';
+    ctx.font = '800 24px "Montserrat", sans-serif';
+    ctx.fillText(`${String(eventTitle || 'CAPIBARA OF THE YEAR').toUpperCase()} ${eventYear || '2026'}  ·  ${totalVotes} VOTOS TOTALES`, 70, 166, 740);
+
+    const sorted = (category?.nominees || []).slice().sort((a, b) => (b.votes || 0) - (a.votes || 0));
+    const maxVotes = Math.max(1, sorted[0]?.votes || 0);
+
+    const startY = 198;
+    const availH = h - startY - 82;
+    const count = Math.max(1, sorted.length);
+    const gap = count > 8 ? 8 : count > 5 ? 12 : 16;
+    const rowH = Math.min(138, Math.floor((availH - gap * (count - 1)) / count));
+
+    const pillW = 148;
+    const barX = 64 + pillW + 16;
+    const barW = w - barX - 64;
+
+    const podiumThemes = [
+      { left: '#2a1d08', right: '#854d0e', accent: '#fae5a8', bar: '#f6dfa4', pillBg: 'rgba(246, 223, 164, 0.22)', tag: '1ER LUGAR' },
+      { left: '#1a202c', right: '#475569', accent: '#e2e8f0', bar: '#cbd5e1', pillBg: 'rgba(226, 232, 240, 0.16)', tag: '2DO LUGAR' },
+      { left: '#29150b', right: '#9a3412', accent: '#fdba74', bar: '#fb923c', pillBg: 'rgba(251, 146, 60, 0.16)', tag: '3ER LUGAR' }
+    ];
+    const defaultTheme = { left: '#11111a', right: '#1d1d2b', accent: '#71717a', bar: '#52525b', pillBg: 'rgba(255, 255, 255, 0.04)', tag: 'POSICIÓN' };
+
+    for (let idx = 0; idx < sorted.length; idx++) {
+      const nom = sorted[idx];
+      const isTop3 = idx < 3;
+      const theme = isTop3 ? podiumThemes[idx] : defaultTheme;
+      const y = startY + idx * (rowH + gap);
+
+      // 1. Píldora izquierda con puesto
+      roundRectPath(ctx, 64, y + Math.min(12, rowH * 0.12), pillW, rowH - Math.min(24, rowH * 0.24), 24);
+      ctx.fillStyle = theme.pillBg;
+      ctx.fill();
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = isTop3 ? 2.2 : 1.2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isTop3 ? '#ffffff' : '#a1a1aa';
+      ctx.font = `900 ${rowH < 90 ? 28 : 36}px "Cinzel", serif`;
+      ctx.fillText(`#${String(idx + 1).padStart(2, '0')}`, 64 + pillW / 2, y + rowH * 0.52);
+
+      if (rowH >= 74) {
+        ctx.fillStyle = theme.accent;
+        ctx.font = `700 ${rowH < 95 ? 11 : 13}px "Montserrat", sans-serif`;
+        ctx.fillText(theme.tag, 64 + pillW / 2, y + rowH * 0.78);
+      }
+
+      // 2. Barra principal con foto difuminada a la derecha + barra gráfica proporcional
+      ctx.save();
+      roundRectPath(ctx, barX, y, barW, rowH, 14);
+      ctx.clip();
+
+      // Fondo base oscuro
+      const bgGrad = ctx.createLinearGradient(barX, y, barX + barW, y);
+      bgGrad.addColorStop(0, theme.left);
+      bgGrad.addColorStop(1, '#0b0b12');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(barX, y, barW, rowH);
+
+      // Relleno proporcional de la gráfica según cantidad de votos
+      const ratio = totalVotes > 0 ? (nom.votes || 0) / maxVotes : 0;
+      const fillW = Math.max(ratio > 0 ? 24 : 0, Math.round((barW - 140) * ratio));
+      if (fillW > 0) {
+        const fillGrad = ctx.createLinearGradient(barX, y, barX + fillW, y);
+        fillGrad.addColorStop(0, isTop3 ? theme.right : 'rgba(139, 92, 246, 0.45)');
+        fillGrad.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+        ctx.globalAlpha = isTop3 ? 0.55 : 0.35;
+        ctx.fillStyle = fillGrad;
+        ctx.fillRect(barX, y, fillW, rowH);
+        ctx.globalAlpha = 1;
+      }
+
+      // Foto difuminada a la derecha
+      if (nom.image_url) {
+        const nImg = await loadImageSafe(nom.image_url);
+        if (nImg) {
+          const imgAreaW = Math.min(220, Math.round(rowH * 1.9));
+          const imgX = barX + barW - imgAreaW;
+          const scale = Math.max(imgAreaW / nImg.width, rowH / nImg.height);
+          const dw = nImg.width * scale;
+          const dh = nImg.height * scale;
+          ctx.drawImage(nImg, imgX + (imgAreaW - dw) / 2, y + (rowH - dh) / 2, dw, dh);
+
+          const fade = ctx.createLinearGradient(imgX - 30, y, imgX + imgAreaW * 0.55, y);
+          fade.addColorStop(0, theme.left);
+          fade.addColorStop(0.35, theme.left);
+          fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = fade;
+          ctx.fillRect(imgX - 30, y, imgAreaW * 0.65 + 30, rowH);
+        }
+      }
+      ctx.restore();
+
+      // Borde
+      roundRectPath(ctx, barX, y, barW, rowH, 14);
+      ctx.strokeStyle = isTop3 ? theme.accent : 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = isTop3 ? 2 : 1.2;
+      ctx.stroke();
+
+      // Textos y barra de porcentaje visible
+      const label = nom.author && nom.name !== nom.author ? `${nom.author} (${nom.name})` : nom.name;
+      ctx.textAlign = 'left';
+
+      if (idx === 0) {
+        drawVectorCrown(ctx, barX + 34, y + rowH * 0.38, rowH < 85 ? 16 : 20, '#fae5a8');
+      }
+
+      ctx.fillStyle = isTop3 ? '#ffffff' : '#e4e4e7';
+      const nameFontSize = rowH < 80 ? 22 : rowH < 105 ? 26 : 30;
+      ctx.font = `800 ${nameFontSize}px "Cinzel", serif`;
+      const nameX = idx === 0 ? barX + 54 : barX + 24;
+      ctx.fillText(String(label || '').toUpperCase(), nameX, y + rowH * 0.45, barW - 220);
+
+      // Barra de progreso inferior + votos
+      const trackX = barX + 24;
+      const trackY = y + rowH * 0.64;
+      const trackW = barW - 260;
+      const trackH = rowH < 85 ? 6 : 8;
+
+      roundRectPath(ctx, trackX, trackY, trackW, trackH, 4);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.fill();
+
+      const barFillW = Math.round(trackW * ratio);
+      if (barFillW > 0) {
+        roundRectPath(ctx, trackX, trackY, Math.max(8, barFillW), trackH, 4);
+        ctx.fillStyle = theme.bar;
+        ctx.fill();
+      }
+
+      ctx.fillStyle = isTop3 ? theme.accent : '#a1a1aa';
+      ctx.font = `700 ${rowH < 85 ? 14 : 16}px "Montserrat", sans-serif`;
+      ctx.fillText(`${nom.votes || 0} VOTOS  ·  ${nom.percent || 0}%`, trackX, y + rowH * 0.89);
     }
 
     ctx.textAlign = 'center';
@@ -623,6 +798,7 @@ window.COTYCanvas = (function () {
     renderBallotCanvas,
     renderWinnerCanvas,
     renderAllWinnersCanvas,
+    renderCategoryChartCanvas,
     downloadCanvas
   };
 })();

@@ -315,6 +315,7 @@ function renderCategoriesList(categories) {
               ${cat.winner_revealed ? 'Ocultar Ganador' : '👑 Revelar Ganador'}
             </button>
             <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-cat-png" data-id="${escapeHtml(cat.id)}">📥 PNG Ganador</button>
+            <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-cat-chart-png" data-id="${escapeHtml(cat.id)}">📊 PNG Gráfica</button>
             <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-edit-cat" data-id="${escapeHtml(cat.id)}">Editar</button>
             <button type="button" class="tga-btn tga-btn-outline tga-btn-sm btn-del-cat" data-id="${escapeHtml(cat.id)}" style="color:var(--rose);">✕</button>
           </div>
@@ -368,6 +369,21 @@ function renderCategoriesList(categories) {
       });
       window.COTYCanvas.downloadCanvas(canvas, `ganador-${cat.id}.png`);
       showToast('PNG de ganador descargado');
+    });
+  });
+
+  container.querySelectorAll('.btn-cat-chart-png').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const cat = categories.find(c => c.id === btn.dataset.id);
+      if (!cat) return;
+      const canvas = document.getElementById('admin-hidden-canvas');
+      await window.COTYCanvas.renderCategoryChartCanvas(canvas, {
+        category: cat,
+        eventTitle: overviewData.settings?.event_title || 'Capibara Of The Year',
+        eventYear: overviewData.settings?.event_year || '2026'
+      });
+      window.COTYCanvas.downloadCanvas(canvas, `grafica-${cat.id}.png`);
+      showToast('PNG de gráfica descargado');
     });
   });
 
