@@ -657,6 +657,7 @@ app.post('/api/admin/categories', requireAdmin, async (req, res) => {
                     author: String(n.author || '').trim(),
                     subtitle: String(n.subtitle || '').trim(),
                     image_url: String(n.image_url || '').trim(),
+                    artwork_url: String(n.artwork_url || '').trim(),
                     video_url: String(n.video_url || '').trim(),
                     clip_url: String(n.clip_url || '').trim()
                 }))
@@ -833,9 +834,20 @@ async function warmupCache() {
                 const updatedNominees = (existing.nominees || []).map(nom => {
                     const sNom = seedNomMap.get(nom.id);
                     if (!sNom) return nom;
-                    if (nom.name !== sNom.name || (nom.author || '') !== (sNom.author || '') || (nom.image_url || '') !== (sNom.image_url || '')) {
+                    if (
+                        nom.name !== sNom.name
+                        || (nom.author || '') !== (sNom.author || '')
+                        || (nom.image_url || '') !== (sNom.image_url || '')
+                        || (nom.artwork_url || '') !== (sNom.artwork_url || '')
+                    ) {
                         changed = true;
-                        return { ...nom, name: sNom.name, author: sNom.author || '', image_url: sNom.image_url || nom.image_url };
+                        return {
+                            ...nom,
+                            name: sNom.name,
+                            author: sNom.author || '',
+                            image_url: sNom.image_url || nom.image_url,
+                            artwork_url: sNom.artwork_url || ''
+                        };
                     }
                     return nom;
                 });
@@ -855,6 +867,16 @@ async function warmupCache() {
                     synced.push(existing);
                 }
             }
+            // Insertar categorías nuevas agregadas en seed-categories.js sin borrar votos existentes
+            const existingIds = new Set(existingCats.map(c => c.id));
+            for (const seedCat of seedCategories) {
+                if (!existingIds.has(seedCat.id)) {
+                    const createdCat = await db.saveCategory(seedCat);
+                    synced.push(createdCat);
+                    console.log(`🌱 [Sync] Nueva categoría agregada sin perder votos: ${createdCat.id}`);
+                }
+            }
+            synced.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
             dataCache.categories = synced;
         }
         dataCache.dataVersion++;

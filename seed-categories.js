@@ -356,11 +356,57 @@ module.exports = [
         ]
     },
     {
+        id: 'mejor-artista',
+        title: 'Mejor Artista',
+        subtitle: 'El talento creativo detrás de los mejores dibujos y fanarts para la comunidad.',
+        icon: '🎨',
+        sort_order: 7,
+        is_active: true,
+        nominees: [
+            {
+                id: 'art-soycapi-ian',
+                name: 'Soycapi_ian',
+                author: 'Soycapi_ian',
+                subtitle: '',
+                image_url: '/img/mods/ian.jpeg',
+                artwork_url: '/img/dibujo/soycapi_ian.png',
+                clip_url: ''
+            },
+            {
+                id: 'art-pepe10',
+                name: 'pepe10',
+                author: 'pepe10',
+                subtitle: '',
+                image_url: '/img/pepe10.png',
+                artwork_url: '/img/dibujo/pepe10.png',
+                clip_url: ''
+            },
+            {
+                id: 'art-kaled1225',
+                name: 'kaled1225',
+                author: 'kaled1225',
+                subtitle: '',
+                image_url: '/img/kaled1225.png',
+                artwork_url: '/img/dibujo/kaled1225.png',
+                clip_url: ''
+            },
+            {
+                id: 'art-capihoonmishi',
+                name: 'CapiHoonMishi',
+                author: 'CapiHoonMishi',
+                subtitle: '',
+                image_url: '/img/mishi.png',
+                artwork_url: '/img/dibujo/CapiHoonMishi.png',
+                clip_url: ''
+            }
+        ]
+    },
+    {
         id: 'mejor-mod-del-ano',
         title: 'Moderador del Año',
         subtitle: 'Reconocimiento a quien mantuvo el orden, el ambiente y el chat al 100%.',
         icon: '🛡️',
-        sort_order: 7,
+        sort_order: 8,
         is_active: true,
         nominees: [
             {
